@@ -3232,3 +3232,50 @@ def customer_order_detail(request, pk):
     return render(request, 'saller/customer_order_detail.html', {'order': order})
 
 
+
+from django.shortcuts import render, get_object_or_404
+
+def order_list(request):
+
+    orders = (
+        Placedorderxx.objects
+        .select_related("user", "product")
+        .order_by("created_at")
+    )
+
+    if request.method == "POST":
+
+        order_id = request.POST.get("order_id")
+
+        lock_seller = (
+            request.POST.get("lock_seller") == "on"
+        )
+
+        order = get_object_or_404(
+            Placedorderxx,
+            id=order_id
+        )
+
+        # Update status only when supplied
+        status = request.POST.get("status")
+
+        if status:
+            order.status = status
+
+        # Lock / unlock seller access
+        order.updated_by_admin = lock_seller
+
+        order.save()
+
+        # Prevent form resubmission
+        return redirect("order_list")
+
+    return render(
+        request,
+        "admin/order_list.html",
+        {
+            "orders": orders
+        }
+    )
+
+
