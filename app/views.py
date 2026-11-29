@@ -2567,18 +2567,26 @@ def seller_neworders(request):
 
     return render(request, 'saller/seller_neworders.html', {'orders': orders})
 
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from django.db.models import Count
+
 @login_required
 def seller_order_status(request):
+
     seller_name = request.user.username
 
+    # Get orders belonging to the logged-in seller
     orders = Placedorderxx.objects.filter(
         product__vendor=seller_name
     )
 
+    # Count orders according to their status
     status_counts = orders.values("status").annotate(
-        total=Count("status")
+        total=Count("id")
     )
 
+    # Default status counts
     data = {
         "pending": 0,
         "processing": 0,
@@ -2587,12 +2595,15 @@ def seller_order_status(request):
         "completed": 0,
     }
 
+    # Update counts
     for item in status_counts:
-        status = (item["status"] or "").lower()
+
+        status = (item["status"] or "").strip().lower()
 
         if status in data:
             data[status] = item["total"]
 
+    # Send data to template
     context = {
         "labels": list(data.keys()),
         "values": list(data.values()),
@@ -2601,7 +2612,7 @@ def seller_order_status(request):
     return render(
         request,
         "saller/seller_order_status.html",
-        context,
+        context
     )
 
 
