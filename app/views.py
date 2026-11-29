@@ -2627,18 +2627,16 @@ from django.utils.timezone import now
 
 from .models import Placedorderxx
 
-
 @login_required
 def saller_sales_report(request):
-
     today = timezone.localdate()
 
-    # Calendar reporting periods
+    # Calendar reporting periods.
     week_start = today - timedelta(days=today.weekday())
     month_start = today.replace(day=1)
     year_start = today.replace(month=1, day=1)
 
-    # Completed orders for logged-in seller
+    # Completed orders for the logged-in seller only.
     seller_filter = {
         "product__vendor": request.user.username,
         "status__iexact": "completed",
@@ -2655,46 +2653,39 @@ def saller_sales_report(request):
             .order_by("-ordered_date")
         )
 
-    # Fetch orders
+    # Fetch orders for each period.
     daily_sales = get_sales(today, today)
     weekly_sales = get_sales(week_start, today)
     monthly_sales = get_sales(month_start, today)
     yearly_sales = get_sales(year_start, today)
 
     def calculate_sales(orders):
-
         total_quantity = 0
         total_selling_price = ZERO
         total_coupon_discount = ZERO
         total_final_amount = ZERO
 
         for order in orders:
-
             quantity = max(int(order.quantity or 0), 0)
             product = order.product
 
-            # Selling price
+            # Unit selling price and total before discount.
             unit_price = money(product.selling_price)
+            selling_price_total = money(unit_price * quantity)
 
-            selling_price_total = money(
-                unit_price * quantity
-            )
-
-            # Saved order discount
-            saved_discount = getattr(
-                order, "coupon_discount", None
-            )
+            # First use the discount saved on the order.
+            saved_discount = getattr(order, "coupon_discount", None)
 
             if (
                 saved_discount is not None
                 and money(saved_discount) > ZERO
             ):
-                coupon_discount_total = money(
-                    saved_discount
-                )
+                coupon_discount_total = money(saved_discount)
 
             else:
-
+                # Fallback to the product coupon discount.
+                # Adjust these field names if your Product model
+                # uses different names.
                 product_discount = money(
                     getattr(product, "coupon_discount", 0)
                 )
@@ -2702,7 +2693,6 @@ def saller_sales_report(request):
                 coupon_active = getattr(
                     product, "coupon_active", True
                 )
-
                 coupon_expiry = getattr(
                     product, "coupon_expiry", None
                 )
@@ -2722,31 +2712,31 @@ def saller_sales_report(request):
                 else:
                     coupon_discount_total = ZERO
 
-            # Prevent negative totals
+            # Keep discount within the selling-price amount.
             coupon_discount_total = min(
                 max(coupon_discount_total, ZERO),
                 selling_price_total,
             )
 
-            # Final amount
+            # Final total after discount.
             final_total = money(
                 selling_price_total - coupon_discount_total
             )
 
-            # Template variables
+            # IMPORTANT: names used by your HTML template.
             order.selling_price_unit = unit_price
             order.selling_price_total = selling_price_total
             order.coupon_discount_total = coupon_discount_total
+
+            # Your HTML uses order.total_amount.
             order.total_amount = final_total
+
+            # Keep this alias if another template uses it.
             order.final_total = final_total
 
-            # Calculate totals
             total_quantity += quantity
-
             total_selling_price += selling_price_total
-
             total_coupon_discount += coupon_discount_total
-
             total_final_amount += final_total
 
         return {
@@ -2756,38 +2746,44 @@ def saller_sales_report(request):
             "revenue": money(total_final_amount),
         }
 
-    # Calculate reporting totals
+    # Calculate totals for each reporting period.
     daily_totals = calculate_sales(daily_sales)
     weekly_totals = calculate_sales(weekly_sales)
     monthly_totals = calculate_sales(monthly_sales)
     yearly_totals = calculate_sales(yearly_sales)
 
     context = {
+        # Order lists.
         "daily_sales": daily_sales,
         "weekly_sales": weekly_sales,
         "monthly_sales": monthly_sales,
         "yearly_sales": yearly_sales,
 
+        # Quantities.
         "daily_total_quantity": daily_totals["total_quantity"],
         "weekly_total_quantity": weekly_totals["total_quantity"],
         "monthly_total_quantity": monthly_totals["total_quantity"],
         "yearly_total_quantity": yearly_totals["total_quantity"],
 
+        # Selling price before discounts.
         "daily_selling_price": daily_totals["selling_price"],
         "weekly_selling_price": weekly_totals["selling_price"],
         "monthly_selling_price": monthly_totals["selling_price"],
         "yearly_selling_price": yearly_totals["selling_price"],
 
+        # Coupon discounts.
         "daily_coupon_discount": daily_totals["coupon_discount"],
         "weekly_coupon_discount": weekly_totals["coupon_discount"],
         "monthly_coupon_discount": monthly_totals["coupon_discount"],
         "yearly_coupon_discount": yearly_totals["coupon_discount"],
 
+        # Final amount after discounts.
         "daily_revenue": daily_totals["revenue"],
         "weekly_revenue": weekly_totals["revenue"],
         "monthly_revenue": monthly_totals["revenue"],
         "yearly_revenue": yearly_totals["revenue"],
 
+        # IMPORTANT: variable names required by your HTML.
         "daily_total_amount": daily_totals["revenue"],
         "weekly_total_amount": weekly_totals["revenue"],
         "monthly_total_amount": monthly_totals["revenue"],
@@ -2799,6 +2795,7 @@ def saller_sales_report(request):
         "saller/saller_sales_report.html",
         context,
     )
+
 
 
 
