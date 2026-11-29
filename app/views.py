@@ -2632,10 +2632,19 @@ def saller_sales_report(request):
 
     today = timezone.localdate()
 
-    # Decimal zero (no undefined ZERO variable)
+    # Decimal zero
     zero = Decimal("0.00")
 
-    # Reporting periods
+    # Money conversion function
+    def money(value):
+        try:
+            return Decimal(str(value or 0)).quantize(
+                Decimal("0.01")
+            )
+        except (ValueError, TypeError, InvalidOperation):
+            return Decimal("0.00")
+
+    # Calendar reporting periods
     week_start = today - timedelta(days=today.weekday())
     month_start = today.replace(day=1)
     year_start = today.replace(month=1, day=1)
@@ -2657,12 +2666,13 @@ def saller_sales_report(request):
             .order_by("-ordered_date")
         )
 
-    # Fetch orders
+    # Fetch sales
     daily_sales = get_sales(today, today)
     weekly_sales = get_sales(week_start, today)
     monthly_sales = get_sales(month_start, today)
     yearly_sales = get_sales(year_start, today)
 
+    # Calculate sales
     def calculate_sales(orders):
 
         total_quantity = 0
@@ -2682,7 +2692,7 @@ def saller_sales_report(request):
                 unit_price * quantity
             )
 
-            # Saved order coupon discount
+            # Saved coupon discount
             saved_discount = getattr(
                 order, "coupon_discount", None
             )
@@ -2720,13 +2730,10 @@ def saller_sales_report(request):
                 )
 
                 if coupon_valid:
-
                     coupon_discount_total = money(
                         product_discount * quantity
                     )
-
                 else:
-
                     coupon_discount_total = zero
 
             # Limit discount
@@ -2747,7 +2754,7 @@ def saller_sales_report(request):
             order.total_amount = final_total
             order.final_total = final_total
 
-            # Calculate totals
+            # Totals
             total_quantity += quantity
             total_selling_price += selling_price_total
             total_coupon_discount += coupon_discount_total
@@ -2760,12 +2767,13 @@ def saller_sales_report(request):
             "revenue": money(total_final_amount),
         }
 
-    # Calculate reporting totals
+    # Reporting calculations
     daily_totals = calculate_sales(daily_sales)
     weekly_totals = calculate_sales(weekly_sales)
     monthly_totals = calculate_sales(monthly_sales)
     yearly_totals = calculate_sales(yearly_sales)
 
+    # Template context
     context = {
 
         # Order lists
@@ -2780,13 +2788,13 @@ def saller_sales_report(request):
         "monthly_total_quantity": monthly_totals["total_quantity"],
         "yearly_total_quantity": yearly_totals["total_quantity"],
 
-        # Selling prices
+        # Selling price
         "daily_selling_price": daily_totals["selling_price"],
         "weekly_selling_price": weekly_totals["selling_price"],
         "monthly_selling_price": monthly_totals["selling_price"],
         "yearly_selling_price": yearly_totals["selling_price"],
 
-        # Coupon discounts
+        # Discounts
         "daily_coupon_discount": daily_totals["coupon_discount"],
         "weekly_coupon_discount": weekly_totals["coupon_discount"],
         "monthly_coupon_discount": monthly_totals["coupon_discount"],
@@ -2798,7 +2806,7 @@ def saller_sales_report(request):
         "monthly_revenue": monthly_totals["revenue"],
         "yearly_revenue": yearly_totals["revenue"],
 
-        # HTML template compatibility
+        # Existing HTML variable names
         "daily_total_amount": daily_totals["revenue"],
         "weekly_total_amount": weekly_totals["revenue"],
         "monthly_total_amount": monthly_totals["revenue"],
