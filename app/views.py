@@ -2889,7 +2889,7 @@ def seller_return_list(request):
 
     return render(
         request,
-        "seller_return_list.html",
+        "saller/seller_return_list.html",
         {
             "returns":returns
         }
