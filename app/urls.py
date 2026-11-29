@@ -73,6 +73,7 @@ urlpatterns=[
   path('search/', views.ticket_search, name='ticket_search'),
   path('bank-details/', views.seller_bank_form, name='seller_bank_form'),  
   path('seller_profile/', views.seller_profile, name='seller_profile'),
+  path('orders/<int:pk>/', views.customer_order_detail, name='customerorderdetail'),
 
 
     
