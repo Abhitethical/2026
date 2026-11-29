@@ -3227,3 +3227,8 @@ def create_advertisement(request):
         }
     )
 
+def customer_order_detail(request, pk):
+    order = get_object_or_404(Placedorderxx, pk=pk)
+    return render(request, 'saller/customer_order_detail.html', {'order': order})
+
+
