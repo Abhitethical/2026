@@ -2916,6 +2916,36 @@ def seller_ticket_dashboard(request):
     return render(request, 'saller/seller_ticket_dashboard.html', {'tickets': tickets})
 
 
+@login_required
+def create_ticket(request):
+    if request.method == 'POST':
+        ticket = Tickets.objects.create(
+            ticket_number=generate_ticket_number(),
+            seller=request.user,
+            name=request.POST['name'],
+            mobile=request.POST['mobile'],
+            email=request.POST['email'],
+            title=request.POST['title'],
+            description=request.POST['description'],
+            category=request.POST['category'],
+            priority=request.POST['priority'],
+            department=request.POST.get('department'),
+            due_date=request.POST.get('due_date') or None,
+            location=request.POST.get('location'),
+            attachment=request.FILES.get('attachment')
+        )
+
+        # redirect to success page with ticket number
+        return redirect('ticket_success', ticket_number=ticket.ticket_number)
+
+    return render(request, 'saller/create_ticket.html')
+
+@login_required
+def ticket_success(request, ticket_number):
+    return render(request, 'saller/ticket_success.html', {
+        'ticket_number': ticket_number
+    })
+
 
 
 from django.shortcuts import render, redirect, get_object_or_404
