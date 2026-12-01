@@ -2948,6 +2948,83 @@ def ticket_success(request, ticket_number):
 
 
 
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+from django.utils import timezone
+from django.contrib.auth.models import User
+from .models import Tickets, TicketReply
+
+
+@login_required
+def ticket_detail(request, ticket_id):
+    ticket = get_object_or_404(Tickets, id=ticket_id)
+
+    # ✅ SELLER REPLY
+    if request.method == "POST" and not request.user.is_staff:
+
+        # 🔒 Block if resolved or closed
+        if ticket.status in ["RESOLVED", "CLOSED"]:
+            messages.error(request, "This ticket is closed. You cannot reply.")
+            return redirect("ticket_detail", ticket_id=ticket.id)
+
+        message = request.POST.get("message")
+        if message:
+            TicketReply.objects.create(
+                ticket=ticket,
+                user=request.user,
+                message=message
+            )
+            messages.success(request, "Reply sent successfully.")
+            return redirect("ticket_detail", ticket_id=ticket.id)
+
+    # ✅ ADMIN UPDATE
+    if request.method == "POST" and request.user.is_staff:
+
+        ticket.status = request.POST.get("status")
+        ticket.priority = request.POST.get("priority")
+
+        assigned_id = request.POST.get("assigned_to")
+        if assigned_id:
+            try:
+                ticket.assigned_to = User.objects.get(id=assigned_id)
+            except User.DoesNotExist:
+                ticket.assigned_to = None
+        else:
+            ticket.assigned_to = None
+
+        ticket.admin_description = request.POST.get("admin_description")
+
+        # ✅ Correct resolved logic
+        if ticket.status == "RESOLVED":
+            if ticket.resolved_at is None:
+                ticket.resolved_at = timezone.now()
+        else:
+            ticket.resolved_at = None
+
+        ticket.save()
+
+        admin_msg = request.POST.get("admin_message")
+        if admin_msg:
+            TicketReply.objects.create(
+                ticket=ticket,
+                user=request.user,
+                message=admin_msg
+            )
+
+        messages.success(request, "Ticket updated successfully!")
+        return redirect("ticket_detail", ticket_id=ticket.id)
+
+    replies = ticket.replies.all().order_by("created_at")
+    admins = User.objects.filter(is_staff=True)
+
+    return render(request, "saller/ticket_detail.html", {
+        "ticket": ticket,
+        "replies": replies,
+        "admins": admins
+    })
+
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.utils import timezone
