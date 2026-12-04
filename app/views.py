@@ -2953,76 +2953,191 @@ from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
 from django.utils import timezone
 from django.contrib.auth.models import User
+from django.http import JsonResponse
+from django.views.decorators.http import require_http_methods
+
 from .models import Tickets, TicketReply
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def ticket_detail(request, ticket_id):
+
     ticket = get_object_or_404(Tickets, id=ticket_id)
 
-    # ✅ SELLER REPLY
+    # =====================================
+    # SELLER REPLY
+    # =====================================
     if request.method == "POST" and not request.user.is_staff:
 
-        # 🔒 Block if resolved or closed
-        if ticket.status in ["RESOLVED", "CLOSED"]:
-            messages.error(request, "This ticket is closed. You cannot reply.")
-            return redirect("ticket_detail", ticket_id=ticket.id)
+        # Prevent replies on locked tickets
+        if ticket.status in ["RESOLVED", "CLOSED", "CANCELLED"]:
 
-        message = request.POST.get("message")
-        if message:
-            TicketReply.objects.create(
-                ticket=ticket,
-                user=request.user,
-                message=message
+            error_message = (
+                "This ticket is closed. You cannot send a reply."
             )
-            messages.success(request, "Reply sent successfully.")
+
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({
+                    "success": False,
+                    "message": error_message
+                }, status=403)
+
+            messages.error(request, error_message)
             return redirect("ticket_detail", ticket_id=ticket.id)
 
-    # ✅ ADMIN UPDATE
+        message = request.POST.get("message", "").strip()
+
+        if not message:
+
+            error_message = "Please enter a message."
+
+            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return JsonResponse({
+                    "success": False,
+                    "message": error_message
+                }, status=400)
+
+            messages.error(request, error_message)
+            return redirect("ticket_detail", ticket_id=ticket.id)
+
+        # Save seller reply
+        reply = TicketReply.objects.create(
+            ticket=ticket,
+            user=request.user,
+            message=message
+        )
+
+        # AJAX response
+        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
+            return JsonResponse({
+                "success": True,
+                "message": "Reply sent successfully.",
+                "username": request.user.username,
+                "reply": reply.message,
+                "created_at": timezone.localtime(
+                    reply.created_at
+                ).strftime("%d %b %Y, %I:%M %p"),
+                "is_staff": request.user.is_staff
+            })
+
+        messages.success(request, "Reply sent successfully.")
+
+        return redirect("ticket_detail", ticket_id=ticket.id)
+
+    # =====================================
+    # ADMIN UPDATE
+    # =====================================
     if request.method == "POST" and request.user.is_staff:
 
-        ticket.status = request.POST.get("status")
-        ticket.priority = request.POST.get("priority")
+        new_status = request.POST.get("status", "").strip()
+        new_priority = request.POST.get("priority", "").strip()
 
-        assigned_id = request.POST.get("assigned_to")
+        valid_statuses = dict(ticket.STATUS_CHOICES)
+        valid_priorities = dict(ticket.PRIORITY_CHOICES)
+
+        # Validate status
+        if new_status not in valid_statuses:
+            messages.error(request, "Invalid ticket status.")
+            return redirect("ticket_detail", ticket_id=ticket.id)
+
+        # Validate priority
+        if new_priority not in valid_priorities:
+            messages.error(request, "Invalid ticket priority.")
+            return redirect("ticket_detail", ticket_id=ticket.id)
+
+        # Update status and priority
+        ticket.status = new_status
+        ticket.priority = new_priority
+
+        # =================================
+        # ASSIGN ADMIN
+        # =================================
+        assigned_id = request.POST.get("assigned_to", "").strip()
+
         if assigned_id:
+
             try:
-                ticket.assigned_to = User.objects.get(id=assigned_id)
+                assigned_admin = User.objects.get(
+                    id=assigned_id,
+                    is_staff=True
+                )
+
+                ticket.assigned_to = assigned_admin
+
             except User.DoesNotExist:
-                ticket.assigned_to = None
+                messages.error(request, "Selected admin does not exist.")
+                return redirect("ticket_detail", ticket_id=ticket.id)
+
         else:
             ticket.assigned_to = None
 
-        ticket.admin_description = request.POST.get("admin_description")
+        # =================================
+        # ADMIN NOTE
+        # =================================
+        ticket.admin_description = request.POST.get(
+            "admin_description", ""
+        ).strip()
 
-        # ✅ Correct resolved logic
+        # =================================
+        # RESOLVED DATE
+        # =================================
         if ticket.status == "RESOLVED":
+
             if ticket.resolved_at is None:
                 ticket.resolved_at = timezone.now()
+
         else:
             ticket.resolved_at = None
 
+        # Save ticket changes
         ticket.save()
 
-        admin_msg = request.POST.get("admin_message")
-        if admin_msg:
+        # =================================
+        # ADMIN REPLY
+        # =================================
+        admin_message = request.POST.get(
+            "admin_message", ""
+        ).strip()
+
+        if admin_message:
+
             TicketReply.objects.create(
                 ticket=ticket,
                 user=request.user,
-                message=admin_msg
+                message=admin_message
             )
 
-        messages.success(request, "Ticket updated successfully!")
+        messages.success(
+            request,
+            "Ticket updated successfully!"
+        )
+
         return redirect("ticket_detail", ticket_id=ticket.id)
 
-    replies = ticket.replies.all().order_by("created_at")
-    admins = User.objects.filter(is_staff=True)
+    # =====================================
+    # GET TICKET DATA
+    # =====================================
 
-    return render(request, "saller/ticket_detail.html", {
+    replies = ticket.replies.select_related(
+        "user"
+    ).order_by("created_at")
+
+    admins = User.objects.filter(
+        is_staff=True
+    ).order_by("username")
+
+    context = {
         "ticket": ticket,
         "replies": replies,
-        "admins": admins
-    })
+        "admins": admins,
+    }
+
+    return render(
+        request,
+        "saller/ticket_detail.html",
+        context
+    )
 
 
 from django.shortcuts import render, redirect, get_object_or_404
