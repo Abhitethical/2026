@@ -2949,118 +2949,64 @@ def ticket_success(request, ticket_number):
 
 
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib import messages
+from django.shortcuts import render, get_object_or_404
 from django.http import JsonResponse
-from django.utils import timezone
-from django.contrib.auth.models import User
+from django.views.decorators.http import require_http_methods
 
 from .models import Tickets, TicketReply
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def ticket_detail(request, ticket_id):
 
-    ticket = get_object_or_404(Tickets, id=ticket_id)
+    # Only allow the ticket owner to access this ticket.
+    ticket = get_object_or_404(
+        Tickets,
+        id=ticket_id,
+        seller=request.user
+    )
 
-    # =====================================
-    # SELLER REPLY
-    # =====================================
-    if request.method == "POST" and not request.user.is_staff:
+    # Seller reply
+    if request.method == "POST":
 
+        # Check locked ticket status
         if ticket.status in ["RESOLVED", "CLOSED", "CANCELLED"]:
-            error_message = "This ticket is closed. You cannot reply."
 
-            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return JsonResponse({
-                    "success": False,
-                    "message": error_message
-                }, status=400)
-
-            messages.error(request, error_message)
-            return redirect("ticket_detail", ticket_id=ticket.id)
+            return JsonResponse({
+                "success": False,
+                "message": "This ticket is closed. You cannot reply."
+            }, status=403)
 
         message = request.POST.get("message", "").strip()
 
         if not message:
-            error_message = "Please enter a message."
+            return JsonResponse({
+                "success": False,
+                "message": "Please enter a message."
+            }, status=400)
 
-            if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-                return JsonResponse({
-                    "success": False,
-                    "message": error_message
-                }, status=400)
-
-            messages.error(request, error_message)
-            return redirect("ticket_detail", ticket_id=ticket.id)
-
+        # Create seller reply
         reply = TicketReply.objects.create(
             ticket=ticket,
             user=request.user,
             message=message
         )
 
-        if request.headers.get("X-Requested-With") == "XMLHttpRequest":
-            return JsonResponse({
-                "success": True,
-                "message": "Reply sent successfully.",
+        return JsonResponse({
+            "success": True,
+            "message": "Reply sent successfully.",
+            "reply": {
                 "username": request.user.username,
-                "reply": reply.message,
-                "created_at": timezone.localtime(
-                    reply.created_at
-                ).strftime("%d %b %Y, %I:%M %p")
-            })
+                "message": reply.message,
+                "created_at": reply.created_at.strftime(
+                    "%d %b %Y, %I:%M %p"
+                )
+            }
+        })
 
-        messages.success(request, "Reply sent successfully.")
-        return redirect("ticket_detail", ticket_id=ticket.id)
-
-    # =====================================
-    # ADMIN UPDATE
-    # =====================================
-    if request.method == "POST" and request.user.is_staff:
-
-        ticket.status = request.POST.get("status", ticket.status)
-        ticket.priority = request.POST.get("priority", ticket.priority)
-
-        assigned_id = request.POST.get("assigned_to")
-
-        if assigned_id:
-            try:
-                ticket.assigned_to = User.objects.get(id=assigned_id)
-            except User.DoesNotExist:
-                ticket.assigned_to = None
-        else:
-            ticket.assigned_to = None
-
-        ticket.admin_description = request.POST.get(
-            "admin_description", ""
-        )
-
-        if ticket.status == "RESOLVED":
-            if ticket.resolved_at is None:
-                ticket.resolved_at = timezone.now()
-        else:
-            ticket.resolved_at = None
-
-        ticket.save()
-
-        admin_msg = request.POST.get("admin_message", "").strip()
-
-        if admin_msg:
-            TicketReply.objects.create(
-                ticket=ticket,
-                user=request.user,
-                message=admin_msg
-            )
-
-        messages.success(request, "Ticket updated successfully!")
-        return redirect("ticket_detail", ticket_id=ticket.id)
-
-    # =====================================
-    # PAGE DATA
-    # =====================================
+    # Get conversation
     replies = ticket.replies.all().order_by("created_at")
-    admins = User.objects.filter(is_staff=True)
 
     return render(
         request,
@@ -3068,9 +3014,9 @@ def ticket_detail(request, ticket_id):
         {
             "ticket": ticket,
             "replies": replies,
-            "admins": admins
         }
     )
+
 
 
 
