@@ -3480,3 +3480,80 @@ def order_list(request):
     )
 
 
+
+
+@login_required
+def seller_return_detail(request, pk):
+
+    return_request = get_object_or_404(
+        ReturnRequested,
+        id=pk
+    )
+
+    if request.method == "POST":
+
+        return_request.status = request.POST.get(
+            'status'
+        )
+        return_request.reject_reason = request.POST.get(
+            'reject_reason'
+        )
+
+        return_request.pickup_date = request.POST.get(
+            'pickup_date'
+        )
+
+        return_request.pickup_time = request.POST.get(
+            'pickup_time'
+        )
+
+        return_request.pickup_address = request.POST.get(
+            'pickup_address'
+        )
+
+        if (
+            return_request.status.lower() == "refunded"
+            and not return_request.refund_amount
+        ):
+
+            return_request.refund_amount = request.POST.get(
+                'refund_amount'
+            )
+
+            return_request.refund_method = request.POST.get(
+                'refund_method'
+            )
+
+            return_request.transaction_id = request.POST.get(
+                'transaction_id'
+            )
+
+            return_request.refund_date = request.POST.get(
+                'refund_date'
+            )
+
+            return_request.seller_name = request.POST.get(
+                'seller_name'
+            )
+
+            return_request.seller_email = request.POST.get(
+                'seller_email'
+            )
+
+            return_request.refund_approved_by = request.POST.get(
+                'refund_approved_by'
+            )
+        return_request.save()
+
+        return redirect(
+            'seller_return_list'
+        )
+
+    return render(
+        request,
+        'seller_return_detail.html',
+        {
+            'return_request': return_request
+        }
+    )
+
