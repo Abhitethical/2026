@@ -80,6 +80,8 @@ urlpatterns=[
   path('seller_profile/', views.seller_profile, name='seller_profile'),
   path('orders/<int:pk>/', views.customer_order_detail, name='customerorderdetail'),
   path('orders/', views.order_list, name='orderlist'),
+  path('seller/returns/<int:pk>/',views.seller_return_detail,name='seller_return_detail'),
+
 
 
     
