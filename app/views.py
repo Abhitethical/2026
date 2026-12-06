@@ -3129,6 +3129,18 @@ def ticket_cancel(request, ticket_number):
     )
 
 
+@login_required
+def seller_bank_view(request):
+    try:
+        bank_details = SellerBankDetailxx.objects.get(seller=request.user)
+    except SellerBankDetailxx.DoesNotExist:
+        bank_details = None
+
+    return render(request, 'saller/seller_bank_view.html', {'bank_details': bank_details})
+
+
+
+
 
 from django.shortcuts import render, redirect
 from .forms import SellerBankForm
