@@ -3062,6 +3062,73 @@ def ticket_search(request):
 
 
 
+def ticket_detailabcd(request, ticket_number):
+
+    ticket = get_object_or_404(
+        Tickets,
+        ticket_number=ticket_number,
+        seller=request.user
+    )
+
+    can_cancel = ticket.can_cancel()
+
+    return render(
+        request,
+        "ticket_detailabcd.html",
+        {
+            "ticket": ticket,
+            "can_cancel": can_cancel,
+        }
+    )
+
+
+def ticket_cancel(request, ticket_number):
+
+    ticket = get_object_or_404(
+        Tickets,
+        ticket_number=ticket_number,
+        seller=request.user
+    )
+
+    # Check cancellation time
+    if not ticket.can_cancel():
+        messages.error(
+            request,
+            "❌ You can only cancel within 24 hours."
+        )
+        return redirect(
+            "ticket_detailabcd",
+            ticket_number=ticket.ticket_number
+        )
+
+    if request.method == "POST":
+
+        reason = request.POST.get("reason", "").strip()
+
+        ticket.status = "CANCELLED"
+        ticket.cancel_reason = reason
+        ticket.cancelled_at = timezone.now()
+        ticket.save()
+
+        messages.success(
+            request,
+            "✅ Ticket cancelled successfully."
+        )
+
+        return redirect(
+            "ticket_detailabcd",
+            ticket_number=ticket.ticket_number
+        )
+
+    return render(
+        request,
+        "ticket_cancel.html",
+        {
+            "ticket": ticket
+        }
+    )
+
+
 
 from django.shortcuts import render, redirect
 from .forms import SellerBankForm
