@@ -3789,6 +3789,31 @@ def renewal_detail(request,id):
     )
 
 
+@login_required
+def advertisement_status(request,id):
+
+
+    advertisement=Advertisementx.objects.get(
+
+        id=id,
+
+        seller=request.user
+
+    )
+
+
+    return render(
+
+        request,
+
+        "saller/ad_status.html",
+
+        {
+            "advertisement":advertisement
+        }
+
+    )
+
 
 from django.shortcuts import render, get_object_or_404
 
