@@ -69,6 +69,8 @@ urlpatterns=[
     path("advertisement/<int:pk>/edit/",views.edit_advertisement,name="edit_advertisement"),
 
     path("advertisement/<int:pk>/delete/",views.delete_advertisement,name="delete_advertisement"),
+    path("advertisement/<int:id>/renewal-history/",views.renewal_history,name="renewal_history"),
+    path("seller/ad/<int:id>/renewal-history/",views.renewal_detail,name="renewal_detail"),
 
   path("saller_customer_orders/", views.saller_customer_orders, name="saller_customer_orders"), 
   path('seller_neworders/', views.seller_neworders, name='seller_neworders'),
