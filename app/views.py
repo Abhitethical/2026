@@ -3735,6 +3735,61 @@ def delete_advertisement(request, pk):
 
 
 
+@login_required
+def renewal_history(request,id):
+
+
+    advertisement=get_object_or_404(
+        Advertisementx,
+        id=id,
+        seller=request.user
+    )
+
+
+    renewals=AdvertisementRenewalx.objects.filter(
+        advertisement=advertisement
+    )
+
+
+    return render(
+        request,
+        "saller/renewal_history.html",
+        {
+            "advertisement":advertisement,
+            "renewals":renewals
+        }
+    )
+
+
+@login_required
+def renewal_detail(request,id):
+
+
+    ad=get_object_or_404(
+        Advertisementx,
+        id=id,
+        seller=request.user
+    )
+
+
+    renewals=Advertisementx.objects.filter(
+        advertisement=ad
+    ).order_by(
+        "-created_at"
+    )
+
+
+    return render(
+        request,
+        "saller/renewal_detail.html",
+        {
+            "ad":ad,
+            "renewals":renewals
+        }
+    )
+
+
+
 from django.shortcuts import render, get_object_or_404
 
 def order_list(request):
