@@ -1,908 +1,739 @@
-```html
+
 {% extends "base.html" %}
+{% load static %}
 
 {% block content %}
 
-<div class="container mt-5 mb-5">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
 
-    <div class="row justify-content-center">
+<div class="ad-page">
+    <div class="ad-container">
 
-        <div class="col-lg-10">
+        <!-- HEADER -->
+        <div class="ad-heading">
+            <div class="ad-icon">
+                <i class="bi bi-megaphone-fill"></i>
+            </div>
+            <div>
+                <h2>Create Advertisement</h2>
+                <p>Promote your products with professional advertising.</p>
+            </div>
+        </div>
 
-            <!-- =====================================================
-                 MAIN CARD
-            ====================================================== -->
+        <!-- DJANGO MESSAGES -->
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
 
-            <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+        <form method="POST"
+              enctype="multipart/form-data"
+              id="advertisementForm">
 
-                <!-- HEADER -->
+            {% csrf_token %}
 
-                <div class="card-header bg-primary text-white p-4">
-
-                    <h2 class="fw-bold mb-1">
-
-                        <i class="bi bi-megaphone-fill me-2"></i>
-
-                        Upload Advertisement
-
-                    </h2>
-
-                    <p class="mb-0 opacity-75">
-
-                        Create your advertisement and select a payment plan.
-
-                    </p>
-
+            <!-- BASIC INFORMATION -->
+            <section class="ad-section">
+                <div class="section-heading">
+                    <span>01</span>
+                    <div>
+                        <h4>Advertisement Details</h4>
+                        <p>Enter your advertisement information.</p>
+                    </div>
                 </div>
 
+                <div class="mb-4">
+                    <label for="title" class="form-label">
+                        Advertisement Title
+                    </label>
+                    <input type="text"
+                           name="title"
+                           id="title"
+                           class="form-control"
+                           maxlength="200"
+                           placeholder="Example: Special Summer Sale"
+                           required>
+                </div>
 
-                <div class="card-body p-4 p-md-5">
+                <div class="mb-4">
+                    <label for="description" class="form-label">
+                        Description <span class="optional">Optional</span>
+                    </label>
+                    <textarea name="description"
+                              id="description"
+                              class="form-control"
+                              rows="4"
+                              maxlength="2000"
+                              placeholder="Describe your advertisement..."></textarea>
+                    <div class="text-end small text-muted">
+                        <span id="descriptionCount">0</span>/2000
+                    </div>
+                </div>
+            </section>
 
+            <!-- MEDIA UPLOAD -->
+            <section class="ad-section">
+                <div class="section-heading">
+                    <span>02</span>
+                    <div>
+                        <h4>Advertisement Media</h4>
+                        <p>Upload a video or thumbnail image. Both are optional.</p>
+                    </div>
+                </div>
 
-                    <!-- =================================================
-                         GUIDELINES
-                    ================================================== -->
-
-                    <div class="alert alert-light border rounded-4 mb-4">
-
-                        <h4 class="fw-bold mb-3">
-
-                            <i class="bi bi-shield-check text-primary me-2"></i>
-
-                            Advertisement Guidelines
-
-                        </h4>
-
-
-                        <ul class="mb-0">
-
-                            <li>
-                                Supported format: MP4
-                            </li>
-
-                            <li>
-                                Maximum video size: 100 MB
-                            </li>
-
-                            <li>
-                                Video duration: 10–30 seconds
-                            </li>
-
-                            <li>
-                                Resolution: 1080×1920 or 1920×1080
-                            </li>
-
-                            <li>
-                                No copyrighted content
-                            </li>
-
-                            <li>
-                                No adult or illegal content
-                            </li>
-
-                            <li>
-                                Admin approval required before publishing
-                            </li>
-
-                        </ul>
-
+                <!-- VIDEO -->
+                <div class="upload-box mb-4">
+                    <div class="upload-icon">
+                        <i class="bi bi-camera-video-fill"></i>
                     </div>
 
-
-                    <!-- =================================================
-                         FORM
-                    ================================================== -->
-
-                    <form
-                        method="POST"
-                        enctype="multipart/form-data"
-                        id="advertisementForm"
-                        autocomplete="off"
-                    >
-
-                        {% csrf_token %}
-
-
-                        <!-- =================================================
-                             TITLE
-                        ================================================== -->
-
-                        <div class="mb-4">
-
-                            <label
-                                class="form-label fw-semibold"
-                                for="title"
-                            >
-
-                                Advertisement Title
-
-                            </label>
-
-
-                            <input
-                                type="text"
-                                name="title"
-                                id="title"
-                                class="form-control form-control-lg"
-                                placeholder="Enter advertisement title"
-                                maxlength="200"
-                                required
-                            >
-
-                        </div>
-
-
-                        <!-- =================================================
-                             PRODUCT
-                        ================================================== -->
-
-                        <div class="mb-4">
-
-
-
-                         
-                        </div>
-
-
-                        <!-- =================================================
-                             VIDEO
-                        ================================================== -->
-
-                        <div class="mb-4">
-
-                            <label
-                                class="form-label fw-semibold"
-                                for="video"
-                            >
-
-                                Advertisement Video
-
-                            </label>
-
-
-                            <input
-                                type="file"
-                                name="video"
-                                id="video"
-                                accept="video/mp4"
-                                class="form-control form-control-lg"
-                                required
-                            >
-
-
-                            <small class="text-muted">
-
-                                Only MP4 | Maximum 100MB
-
-                            </small>
-
-                        </div>
-
-
-                        <!-- =================================================
-                             THUMBNAIL
-                        ================================================== -->
-
-                        <div class="mb-4">
-
-                            <label
-                                class="form-label fw-semibold"
-                                for="thumbnail"
-                            >
-
-                                Thumbnail Image
-                                <span class="text-muted">
-                                    (Optional)
-                                </span>
-
-                            </label>
-
-
-                            <input
-                                type="file"
-                                name="thumbnail"
-                                id="thumbnail"
-                                accept="image/*"
-                                class="form-control form-control-lg"
-                            >
-
-                        </div>
-
-
-                        <!-- =================================================
-                             DESCRIPTION
-                        ================================================== -->
-
-                        <div class="mb-4">
-
-                            <label
-                                class="form-label fw-semibold"
-                                for="description"
-                            >
-
-                                Description
-
-                            </label>
-
-
-                            <textarea
-                                name="description"
-                                id="description"
-                                class="form-control"
-                                rows="4"
-                                maxlength="2000"
-                                placeholder="Enter advertisement description"
-                            ></textarea>
-
-                        </div>
-
-
-                        <hr class="my-4">
-
-
-                        <!-- =================================================
-                             PLANS
-                        ================================================== -->
-
-                        <h4 class="fw-bold mb-3">
-
-                            <i class="bi bi-tags-fill text-primary me-2"></i>
-
-                            Advertisement Plans
-
-                        </h4>
-
-
-                        <div class="row g-4">
-
-
-                            <!-- BASIC -->
-
-                            <div class="col-md-4">
-
-                                <label
-                                    class="plan-card"
-                                    for="planBasic"
-                                >
-
-                                    <input
-                                        type="radio"
-                                        name="plan"
-                                        id="planBasic"
-                                        value="BASIC"
-                                        data-price="500"
-                                        required
-                                    >
-
-                                    <div class="plan-content">
-
-                                        <h5 class="fw-bold">
-
-                                            Basic
-
-                                        </h5>
-
-                                        <p class="text-muted mb-2">
-
-                                            1 Day
-
-                                        </p>
-
-                                        <strong class="text-primary fs-4">
-
-                                            ₹500
-
-                                        </strong>
-
-                                    </div>
-
-                                </label>
-
-                            </div>
-
-
-                            <!-- STANDARD -->
-
-                            <div class="col-md-4">
-
-                                <label
-                                    class="plan-card"
-                                    for="planStandard"
-                                >
-
-                                    <input
-                                        type="radio"
-                                        name="plan"
-                                        id="planStandard"
-                                        value="STANDARD"
-                                        data-price="1250"
-                                    >
-
-                                    <div class="plan-content">
-
-                                        <h5 class="fw-bold">
-
-                                            Standard
-
-                                        </h5>
-
-                                        <p class="text-muted mb-2">
-
-                                            3 Days
-
-                                        </p>
-
-                                        <strong class="text-primary fs-4">
-
-                                            ₹1,250
-
-                                        </strong>
-
-                                    </div>
-
-                                </label>
-
-                            </div>
-
-
-                            <!-- PREMIUM -->
-
-                            <div class="col-md-4">
-
-                                <label
-                                    class="plan-card"
-                                    for="planPremium"
-                                >
-
-                                    <input
-                                        type="radio"
-                                        name="plan"
-                                        id="planPremium"
-                                        value="PREMIUM"
-                                        data-price="2500"
-                                    >
-
-                                    <div class="plan-content">
-
-                                        <h5 class="fw-bold">
-
-                                            Premium
-
-                                        </h5>
-
-                                        <p class="text-muted mb-2">
-
-                                            7 Days
-
-                                        </p>
-
-                                        <strong class="text-primary fs-4">
-
-                                            ₹2,500
-
-                                        </strong>
-
-                                    </div>
-
-                                </label>
-
-                            </div>
-
-
-                            <!-- GOLD -->
-
-                            <div class="col-md-4">
-
-                                <label
-                                    class="plan-card"
-                                    for="planGold"
-                                >
-
-                                    <input
-                                        type="radio"
-                                        name="plan"
-                                        id="planGold"
-                                        value="GOLD"
-                                        data-price="4500"
-                                    >
-
-                                    <div class="plan-content">
-
-                                        <h5 class="fw-bold">
-
-                                            Gold
-
-                                        </h5>
-
-                                        <p class="text-muted mb-2">
-
-                                            15 Days
-
-                                        </p>
-
-                                        <strong class="text-primary fs-4">
-
-                                            ₹4,500
-
-                                        </strong>
-
-                                    </div>
-
-                                </label>
-
-                            </div>
-
-
-                            <!-- PLATINUM -->
-
-                            <div class="col-md-4">
-
-                                <label
-                                    class="plan-card"
-                                    for="planPlatinum"
-                                >
-
-                                    <input
-                                        type="radio"
-                                        name="plan"
-                                        id="planPlatinum"
-                                        value="PLATINUM"
-                                        data-price="8000"
-                                    >
-
-                                    <div class="plan-content">
-
-                                        <h5 class="fw-bold">
-
-                                            Platinum
-
-                                        </h5>
-
-                                        <p class="text-muted mb-2">
-
-                                            30 Days
-
-                                        </p>
-
-                                        <strong class="text-primary fs-4">
-
-                                            ₹8,000
-
-                                        </strong>
-
-                                    </div>
-
-                                </label>
-
-                            </div>
-
-                        </div>
-
-
-                        <!-- =================================================
-                             AMOUNT
-                        ================================================== -->
-
-                        <div class="amount-box mt-4">
-
-                            <span>
-
-                                Total Advertisement Amount
-
-                            </span>
-
-
-                            <strong>
-
-                                ₹<span id="price">0</span>
-
-                            </strong>
-
-                        </div>
-
-
-                        <!-- =================================================
-                             SUBMIT
-                        ================================================== -->
-
-                        <button
-                            type="submit"
-                            id="continueButton"
-                            class="btn btn-primary btn-lg w-100 mt-4"
-                        >
-
-                            <i class="bi bi-lock-fill me-2"></i>
-
-                            Continue To Payment
-
+                    <h5>Advertisement Video</h5>
+                    <p>MP4 format · Maximum 100 MB · 10–30 seconds recommended</p>
+
+                    <input type="file"
+                           name="video"
+                           id="video"
+                           class="form-control"
+                           accept="video/mp4">
+
+                    <div id="videoPreviewContainer" class="preview-container d-none">
+                        <video id="videoPreview"
+                               controls
+                               playsinline></video>
+                        <div id="videoInfo" class="small text-muted mt-2"></div>
+                        <button type="button" id="removeVideo"
+                                class="btn btn-sm btn-outline-danger mt-2">
+                            <i class="bi bi-trash"></i> Remove Video
                         </button>
+                    </div>
+                </div>
 
+                <!-- THUMBNAIL -->
+                <div class="upload-box">
+                    <div class="upload-icon">
+                        <i class="bi bi-image-fill"></i>
+                    </div>
 
-                        <!-- LOADING -->
+                    <h5>Thumbnail Image</h5>
+                    <p>JPG, JPEG, PNG or WEBP · Maximum 5 MB</p>
 
-                        <div
-                            id="loadingMessage"
-                            class="alert alert-info mt-3 d-none"
-                        >
+                    <input type="file"
+                           name="thumbnail"
+                           id="thumbnail"
+                           class="form-control"
+                           accept="image/jpeg,image/png,image/webp">
 
-                            <div class="d-flex align-items-center">
+                    <div id="imagePreviewContainer" class="preview-container d-none">
+                        <img id="imagePreview" alt="Thumbnail preview">
+                        <button type="button" id="removeImage"
+                                class="btn btn-sm btn-outline-danger mt-2">
+                            <i class="bi bi-trash"></i> Remove Image
+                        </button>
+                    </div>
+                </div>
 
-                                <div
-                                    class="spinner-border spinner-border-sm me-2"
-                                    role="status"
-                                ></div>
+                <div class="media-note mt-3">
+                    <i class="bi bi-info-circle-fill"></i>
+                    You can submit your advertisement without uploading a video or image,
+                    if your Django backend allows media-free advertisements.
+                </div>
+            </section>
 
-                                <span>
+            <!-- ADVERTISEMENT PLANS -->
+            <section class="ad-section">
+                <div class="section-heading">
+                    <span>03</span>
+                    <div>
+                        <h4>Select Advertisement Plan</h4>
+                        <p>Choose the duration that suits your campaign.</p>
+                    </div>
+                </div>
 
-                                    Creating your advertisement
-                                    and preparing secure payment...
+                <div class="row g-3">
 
-                                </span>
-
+                    <div class="col-md-4">
+                        <label class="plan-card" for="planBasic">
+                            <input type="radio" name="plan"
+                                   id="planBasic" value="BASIC"
+                                   data-price="500" required>
+                            <div class="plan-content">
+                                <h5>Basic</h5>
+                                <div class="plan-duration">1 Day</div>
+                                <div class="plan-price">₹500</div>
+                                <div class="plan-description">Starter promotion</div>
                             </div>
+                        </label>
+                    </div>
 
-                        </div>
+                    <div class="col-md-4">
+                        <label class="plan-card" for="planStandard">
+                            <input type="radio" name="plan"
+                                   id="planStandard" value="STANDARD"
+                                   data-price="1250">
+                            <div class="plan-content">
+                                <h5>Standard</h5>
+                                <div class="plan-duration">3 Days</div>
+                                <div class="plan-price">₹1,250</div>
+                                <div class="plan-description">Extended promotion</div>
+                            </div>
+                        </label>
+                    </div>
 
-                    </form>
+                    <div class="col-md-4">
+                        <label class="plan-card" for="planPremium">
+                            <input type="radio" name="plan"
+                                   id="planPremium" value="PREMIUM"
+                                   data-price="2500">
+                            <div class="plan-content">
+                                <h5>Premium</h5>
+                                <div class="plan-duration">7 Days</div>
+                                <div class="plan-price">₹2,500</div>
+                                <div class="plan-description">Popular choice</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="plan-card" for="planGold">
+                            <input type="radio" name="plan"
+                                   id="planGold" value="GOLD"
+                                   data-price="4500">
+                            <div class="plan-content">
+                                <h5>Gold</h5>
+                                <div class="plan-duration">15 Days</div>
+                                <div class="plan-price">₹4,500</div>
+                                <div class="plan-description">High visibility</div>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="plan-card" for="planPlatinum">
+                            <input type="radio" name="plan"
+                                   id="planPlatinum" value="PLATINUM"
+                                   data-price="8000">
+                            <div class="plan-content">
+                                <h5>Platinum</h5>
+                                <div class="plan-duration">30 Days</div>
+                                <div class="plan-price">₹8,000</div>
+                                <div class="plan-description">Maximum duration</div>
+                            </div>
+                        </label>
+                    </div>
 
                 </div>
+            </section>
 
-
-                <!-- FOOTER -->
-
-                <div class="card-footer bg-light text-center py-3 border-0">
-
-                    <small class="text-muted">
-
-                        <i class="bi bi-shield-lock-fill text-success me-1"></i>
-
-                        Your advertisement information is securely processed.
-
-                    </small>
-
+            <!-- TOTAL -->
+            <div class="total-box">
+                <div>
+                    <span class="total-label">Total Advertisement Amount</span>
+                    <div class="small text-muted" id="selectedPlan">
+                        Please select a plan
+                    </div>
                 </div>
-
+                <div class="total-price">
+                    ₹<span id="price">0</span>
+                </div>
             </div>
 
+            <!-- SUBMIT -->
+            <button type="submit" id="continueButton"
+                    class="btn-submit">
+                <i class="bi bi-shield-lock-fill me-2"></i>
+                Continue To Payment
+                <i class="bi bi-arrow-right ms-2"></i>
+            </button>
+
+            <div id="loadingMessage" class="loading-box d-none">
+                <div class="spinner-border spinner-border-sm"></div>
+                Preparing your secure payment...
+            </div>
+
+        </form>
+
+        <!-- FOOTER -->
+        <div class="ad-footer">
+            <i class="bi bi-shield-check"></i>
+            Secure submission · Admin approval required before publishing
         </div>
 
     </div>
-
 </div>
 
-
 <style>
+.ad-page {
+    background: #f5f7fb;
+    min-height: 100vh;
+    padding: 45px 15px;
+    font-family: Inter, system-ui, sans-serif;
+}
+
+.ad-container {
+    max-width: 1000px;
+    margin: auto;
+    background: white;
+    border-radius: 22px;
+    padding: 35px;
+    box-shadow: 0 15px 50px rgba(15,23,42,.07);
+}
+
+.ad-heading {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.ad-icon {
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    background: #eff6ff;
+    color: #2563eb;
+    font-size: 27px;
+}
+
+.ad-heading h2 {
+    font-weight: 800;
+    color: #172554;
+    margin: 0;
+}
+
+.ad-heading p {
+    color: #64748b;
+    margin: 5px 0 0;
+}
+
+.ad-section {
+    padding: 32px 0;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.section-heading {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.section-heading > span {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: #eff6ff;
+    color: #2563eb;
+    font-weight: 800;
+    border-radius: 11px;
+}
+
+.section-heading h4 {
+    font-weight: 750;
+    font-size: 19px;
+    margin: 0;
+    color: #172554;
+}
+
+.section-heading p {
+    font-size: 13px;
+    color: #94a3b8;
+    margin: 5px 0 0;
+}
+
+.form-label {
+    font-weight: 650;
+    color: #334155;
+}
+
+.form-control {
+    border: 1px solid #dce3ed;
+    border-radius: 11px;
+    padding: 12px 14px;
+}
+
+.form-control:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.10);
+}
+
+.optional {
+    color: #94a3b8;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.upload-box {
+    padding: 25px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 16px;
+    background: #fafcff;
+}
+
+.upload-icon {
+    font-size: 28px;
+    color: #2563eb;
+    margin-bottom: 12px;
+}
+
+.upload-box h5 {
+    font-weight: 750;
+}
+
+.upload-box p {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.preview-container {
+    margin-top: 20px;
+}
+
+.preview-container video {
+    width: 100%;
+    max-height: 350px;
+    background: #0f172a;
+    border-radius: 12px;
+}
+
+.preview-container img {
+    max-width: 100%;
+    max-height: 250px;
+    object-fit: contain;
+    display: block;
+    border-radius: 12px;
+    background: #e2e8f0;
+}
+
+.media-note {
+    padding: 14px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-radius: 10px;
+    font-size: 13px;
+}
 
 .plan-card {
-
     display: block;
-
+    height: 100%;
     cursor: pointer;
-
 }
-
 
 .plan-card input {
-
     position: absolute;
-
     opacity: 0;
-
-    pointer-events: none;
-
+    width: 1px;
+    height: 1px;
 }
-
 
 .plan-content {
-
+    height: 100%;
+    padding: 23px 18px;
     border: 2px solid #e2e8f0;
-
     border-radius: 16px;
-
-    padding: 22px;
-
-    background: #ffffff;
-
-    transition: all 0.2s ease;
-
+    transition: .2s ease;
 }
 
-
-.plan-content:hover {
-
-    border-color: #2563eb;
-
-    transform: translateY(-2px);
-
-    box-shadow:
-        0 10px 25px rgba(15, 23, 42, 0.08);
-
+.plan-content h5 {
+    font-weight: 800;
+    color: #172554;
 }
 
+.plan-duration {
+    font-size: 13px;
+    color: #64748b;
+}
+
+.plan-price {
+    color: #2563eb;
+    font-size: 25px;
+    font-weight: 850;
+    margin: 12px 0;
+}
+
+.plan-description {
+    color: #94a3b8;
+    font-size: 12px;
+}
+
+.plan-card:hover .plan-content {
+    transform: translateY(-3px);
+    border-color: #93c5fd;
+}
 
 .plan-card input:checked + .plan-content {
-
     border-color: #2563eb;
-
     background: #eff6ff;
-
-    box-shadow:
-        0 0 0 3px rgba(37, 99, 235, 0.12);
-
+    box-shadow: 0 0 0 3px rgba(37,99,235,.10);
 }
 
+.plan-card input:focus-visible + .plan-content {
+    outline: 3px solid #93c5fd;
+}
 
-.amount-box {
-
-    display: flex;
-
-    justify-content: space-between;
-
-    align-items: center;
-
-    padding: 20px;
-
-    border-radius: 14px;
-
+.total-box {
+    margin-top: 30px;
     background: #f8fafc;
-
     border: 1px solid #e2e8f0;
-
-    font-size: 17px;
-
+    border-radius: 15px;
+    padding: 23px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
 }
 
+.total-label {
+    font-weight: 750;
+    color: #334155;
+}
 
-.amount-box strong {
-
-    font-size: 28px;
-
+.total-price {
     color: #2563eb;
-
+    font-size: 30px;
+    font-weight: 850;
 }
 
+.btn-submit {
+    width: 100%;
+    border: 0;
+    padding: 16px;
+    margin-top: 22px;
+    background: linear-gradient(135deg,#2563eb,#4f46e5);
+    color: white;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 750;
+    transition: .2s;
+}
 
-#continueButton:disabled {
+.btn-submit:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(37,99,235,.25);
+}
 
+.btn-submit:disabled {
+    opacity: .7;
     cursor: not-allowed;
-
-    opacity: 0.75;
-
 }
 
+.loading-box {
+    margin-top: 15px;
+    padding: 15px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.loading-box .spinner-border {
+    margin-right: 8px;
+}
+
+.ad-footer {
+    padding-top: 25px;
+    text-align: center;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.ad-footer i {
+    color: #16a34a;
+    margin-right: 5px;
+}
+
+@media(max-width:576px) {
+    .ad-container {
+        padding: 20px 16px;
+    }
+
+    .ad-page {
+        padding: 20px 10px;
+    }
+
+    .ad-heading h2 {
+        font-size: 21px;
+    }
+
+    .total-price {
+        font-size: 24px;
+    }
+
+    .upload-box {
+        padding: 18px;
+    }
+}
 </style>
 
-
 <script>
-
 (function () {
-
     "use strict";
 
+    const form = document.getElementById("advertisementForm");
+    const videoInput = document.getElementById("video");
+    const imageInput = document.getElementById("thumbnail");
+    const videoPreview = document.getElementById("videoPreview");
+    const imagePreview = document.getElementById("imagePreview");
+    const videoContainer = document.getElementById("videoPreviewContainer");
+    const imageContainer = document.getElementById("imagePreviewContainer");
+    const button = document.getElementById("continueButton");
+    const loading = document.getElementById("loadingMessage");
+    const price = document.getElementById("price");
+    const selectedPlan = document.getElementById("selectedPlan");
 
-    const form =
-        document.getElementById(
-            "advertisementForm"
-        );
+    const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+    const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
+    let videoURL = null;
+    let imageURL = null;
 
-    const continueButton =
-        document.getElementById(
-            "continueButton"
-        );
+    function formatSize(bytes) {
+        return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+    }
 
+    function resetVideo() {
+        videoInput.value = "";
+        videoPreview.pause();
+        videoPreview.removeAttribute("src");
+        videoPreview.load();
+        videoContainer.classList.add("d-none");
 
-    const loadingMessage =
-        document.getElementById(
-            "loadingMessage"
-        );
+        if (videoURL) {
+            URL.revokeObjectURL(videoURL);
+            videoURL = null;
+        }
+    }
 
+    function resetImage() {
+        imageInput.value = "";
+        imagePreview.removeAttribute("src");
+        imageContainer.classList.add("d-none");
 
-    const price =
-        document.getElementById(
-            "price"
-        );
+        if (imageURL) {
+            URL.revokeObjectURL(imageURL);
+            imageURL = null;
+        }
+    }
 
+    videoInput.addEventListener("change", function () {
+        resetVideo();
 
-    /*
-     * =========================================================
-     * PLAN PRICE DISPLAY
-     * =========================================================
-     */
+        const file = this.files[0];
+        if (!file) return;
 
-    document
-        .querySelectorAll(
-            'input[name="plan"]'
-        )
+        if (file.type !== "video/mp4" ||
+            !file.name.toLowerCase().endsWith(".mp4")) {
+            alert("Please select a valid MP4 video.");
+            return;
+        }
+
+        if (file.size > MAX_VIDEO_SIZE) {
+            alert("Video must be smaller than 100 MB.");
+            return;
+        }
+
+        videoURL = URL.createObjectURL(file);
+        videoPreview.src = videoURL;
+        videoContainer.classList.remove("d-none");
+
+        document.getElementById("videoInfo").textContent =
+            file.name + " · " + formatSize(file.size);
+    });
+
+    imageInput.addEventListener("change", function () {
+        resetImage();
+
+        const file = this.files[0];
+        if (!file) return;
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+            alert("Please select JPG, PNG or WEBP image.");
+            return;
+        }
+
+        if (file.size > MAX_IMAGE_SIZE) {
+            alert("Thumbnail must be smaller than 5 MB.");
+            return;
+        }
+
+        imageURL = URL.createObjectURL(file);
+        imagePreview.src = imageURL;
+        imageContainer.classList.remove("d-none");
+    });
+
+    document.getElementById("removeVideo")
+        .addEventListener("click", resetVideo);
+
+    document.getElementById("removeImage")
+        .addEventListener("click", resetImage);
+
+    document.querySelectorAll('input[name="plan"]')
         .forEach(function (radio) {
+            radio.addEventListener("change", function () {
+                price.textContent =
+                    Number(this.dataset.price).toLocaleString("en-IN");
 
-            radio.addEventListener(
-                "change",
-                function () {
-
-                    price.textContent =
-                        this.dataset.price;
-
-                }
-            );
-
+                selectedPlan.textContent =
+                    this.value + " advertisement plan";
+            });
         });
 
+    const description = document.getElementById("description");
 
-    /*
-     * =========================================================
-     * FORM SUBMISSION PROTECTION
-     * =========================================================
-     *
-     * Prevents double-clicking Continue To Payment.
-     * =========================================================
-     */
+    description.addEventListener("input", function () {
+        document.getElementById("descriptionCount").textContent =
+            this.value.length;
+    });
 
-    form.addEventListener(
-        "submit",
-        function (event) {
-
-            /*
-             * Already submitted?
-             */
-
-            if (
-                form.dataset.submitted === "true"
-            ) {
-
-                event.preventDefault();
-
-                return false;
-
-            }
-
-
-            /*
-             * Check plan
-             */
-
-            const selectedPlan =
-                document.querySelector(
-                    'input[name="plan"]:checked'
-                );
-
-
-            if (!selectedPlan) {
-
-                event.preventDefault();
-
-                alert(
-                    "Please select an advertisement plan."
-                );
-
-                return false;
-
-            }
-
-
-            /*
-             * Lock form
-             */
-
-            form.dataset.submitted = "true";
-
-
-            /*
-             * Disable button
-             */
-
-            continueButton.disabled = true;
-
-
-            continueButton.innerHTML =
-                '<span class="spinner-border spinner-border-sm me-2"></span>' +
-                'Preparing Payment...';
-
-
-            /*
-             * Show loading message
-             */
-
-            loadingMessage.classList.remove(
-                "d-none"
-            );
-
+    form.addEventListener("submit", function (event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            form.reportValidity();
+            return;
         }
-    );
 
-
-    /*
-     * =========================================================
-     * BROWSER BACK / BF CACHE PROTECTION
-     * =========================================================
-     *
-     * If browser tries to restore this page from history,
-     * reload it from the server.
-     * =========================================================
-     */
-
-    window.addEventListener(
-        "pageshow",
-        function (event) {
-
-            const navigation =
-                performance.getEntriesByType(
-                    "navigation"
-                )[0];
-
-
-            if (
-                event.persisted ||
-                (
-                    navigation &&
-                    navigation.type === "back_forward"
-                )
-            ) {
-
-                window.location.reload();
-
-            }
-
+        if (form.dataset.submitted === "true") {
+            event.preventDefault();
+            return;
         }
-    );
 
+        form.dataset.submitted = "true";
+        button.disabled = true;
+        button.innerHTML =
+            '<span class="spinner-border spinner-border-sm me-2"></span> Preparing Payment...';
 
-    /*
-     * =========================================================
-     * HISTORY STATE
-     * =========================================================
-     */
+        loading.classList.remove("d-none");
+    });
 
-    history.replaceState(
-        null,
-        document.title,
-        window.location.href
-    );
-
-
-    history.pushState(
-        null,
-        document.title,
-        window.location.href
-    );
-
-
-    /*
-     * =========================================================
-     * BROWSER BACK BUTTON
-     * =========================================================
-     */
-
-    window.addEventListener(
-        "popstate",
-        function () {
-
-            /*
-             * Immediately move forward.
-             */
-
-            history.go(1);
-
-
-            /*
-             * Then request a fresh page.
-             */
-
-            setTimeout(
-                function () {
-
-                    window.location.reload();
-
-                },
-                50
-            );
-
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+            form.dataset.submitted = "false";
+            button.disabled = false;
+            button.innerHTML =
+                '<i class="bi bi-shield-lock-fill me-2"></i> Continue To Payment <i class="bi bi-arrow-right ms-2"></i>';
+            loading.classList.add("d-none");
         }
-    );
+    });
 
+    window.addEventListener("beforeunload", function () {
+        if (videoURL) URL.revokeObjectURL(videoURL);
+        if (imageURL) URL.revokeObjectURL(imageURL);
+    });
 
 })();
-
 </script>
 
 {% endblock %}
