@@ -64,6 +64,12 @@ urlpatterns=[
   path("advertisements/create/",views.create_advertisement,name="create_advertisement"),
   path("advertisement_payment/<int:id>/",views.advertisement_payment,name="advertisement_payment"),
   path("advertisements/payment-success/<int:id>/",views.payment_success,name="payment_success"),
+    path("advertisement/<int:pk>/",views.advertisement_detail,name="advertisement_detail"),
+
+    path("advertisement/<int:pk>/edit/",views.edit_advertisement,name="edit_advertisement"),
+
+    path("advertisement/<int:pk>/delete/",views.delete_advertisement,name="delete_advertisement"),
+
   path("saller_customer_orders/", views.saller_customer_orders, name="saller_customer_orders"), 
   path('seller_neworders/', views.seller_neworders, name='seller_neworders'),
   path('seller_order_status/', views.seller_order_status, name='seller_order_status'),
