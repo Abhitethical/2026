@@ -3572,6 +3572,169 @@ def payment_success(request,id):
 
 
 
+
+
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.utils import timezone
+from datetime import timedelta
+
+from .forms import AdvertisementForm
+
+
+@login_required
+def advertisement_detail(request, pk):
+
+    advertisement = get_object_or_404(
+        Advertisementx,
+        id=pk,
+        seller=request.user
+    )
+
+    can_edit = advertisement.status in [
+        "PENDING_PAYMENT",
+        "WAITING_APPROVAL",
+        "REJECTED",
+    ]
+
+    can_delete = can_edit
+
+    can_pay = advertisement.payment_status == "PENDING"
+
+    can_renew = advertisement.status == "EXPIRED"
+
+    context = {
+
+        "advertisement": advertisement,
+        "can_edit": can_edit,
+        "can_delete": can_delete,
+        "can_pay": can_pay,
+        "can_renew": can_renew,
+
+    }
+
+    return render(
+        request,
+        "saller/advertisement_detail.html",
+        context
+    )
+
+
+
+@login_required
+def edit_advertisement(request, pk):
+
+    advertisement = get_object_or_404(
+        Advertisementx,
+        id=pk,
+        seller=request.user
+    )
+
+    if advertisement.status not in [
+        "PENDING_PAYMENT",
+        "WAITING_APPROVAL",
+        "REJECTED",
+    ]:
+
+        messages.error(
+            request,
+            "Approved or Running advertisements cannot be edited."
+        )
+
+        return redirect(
+            "advertisement_detail",
+            pk=pk
+        )
+
+    if request.method == "POST":
+
+        form = AdvertisementForm(
+            request.POST,
+            request.FILES,
+            instance=advertisement
+        )
+
+        if form.is_valid():
+
+            form.save()
+
+            messages.success(
+                request,
+                "Advertisement updated successfully."
+            )
+
+            return redirect(
+                "advertisement_detail",
+                pk=pk
+            )
+
+    else:
+
+        form = AdvertisementForm(
+            instance=advertisement
+        )
+
+    return render(
+        request,
+        "saller/edit_advertisement.html",
+        {
+            "form": form
+        }
+    )
+
+
+
+
+
+@login_required
+def delete_advertisement(request, pk):
+
+    advertisement = get_object_or_404(
+        Advertisementx,
+        id=pk,
+        seller=request.user
+    )
+
+    if advertisement.status not in [
+        "PENDING_PAYMENT",
+        "WAITING_APPROVAL",
+        "REJECTED",
+    ]:
+
+        messages.error(
+            request,
+            "This advertisement cannot be deleted."
+        )
+
+        return redirect(
+            "advertisement_detail",
+            pk=pk
+        )
+
+    if request.method == "POST":
+
+        advertisement.delete()
+
+        messages.success(
+            request,
+            "Advertisement deleted successfully."
+        )
+
+        return redirect(
+            "seller_dashboard"
+        )
+
+    return render(
+        request,
+        "saller/delete_advertisement.html",
+        {
+            "advertisement": advertisement
+        }
+    )
+
+
+
 from django.shortcuts import render, get_object_or_404
 
 def order_list(request):
