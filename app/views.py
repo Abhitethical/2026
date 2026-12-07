@@ -3446,6 +3446,132 @@ def customer_order_detail(request, pk):
 
 
 
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.utils import timezone
+
+
+
+@login_required
+def advertisement_payment(request, id):
+
+    advertisement = get_object_or_404(
+        Advertisementx,
+        id=id,
+        seller=request.user
+    )
+
+    if request.method == "POST":
+
+        payment_method = request.POST.get("payment_method")
+
+        payment_result = request.POST.get("payment_result")
+
+        payment_id = request.POST.get("payment_id")
+
+        advertisement.payment_method = payment_method
+        advertisement.payment_id = payment_id
+
+        if payment_result == "SUCCESS":
+
+            advertisement.payment_status = "PAID"
+
+            advertisement.status = "WAITING_APPROVAL"
+
+            advertisement.paid_at = timezone.now()
+
+            advertisement.save()
+
+            messages.success(
+                request,
+                "Payment completed successfully."
+            )
+
+            return redirect(
+                "advertisement_detail",
+                advertisement.id
+            )
+
+        else:
+
+            advertisement.payment_status = "FAILED"
+
+            advertisement.status = "PENDING_PAYMENT"
+
+            advertisement.save()
+
+            messages.error(
+                request,
+                "Payment failed. Please try again."
+            )
+
+            return redirect(
+                "advertisement_payment",
+                advertisement.id
+            )
+
+    return render(
+        request,
+        "saller/advertisement_payment.html",
+        {
+            "advertisement": advertisement
+        }
+    )
+
+@login_required
+def payment_success(request,id):
+
+
+    advertisement=Advertisementx.objects.get(
+        id=id,
+        seller=request.user
+    )
+
+
+    payment_id=request.GET.get(
+        "payment_id"
+    )
+
+
+    advertisement.payment_id=payment_id
+
+    advertisement.payment_status="PAID"
+
+    advertisement.status="WAITING_APPROVAL"
+
+    advertisement.paid_at=timezone.now()
+
+
+    advertisement.audit_log.append({
+
+        "action":"Payment Completed",
+
+        "payment_id":payment_id,
+
+        "time":str(timezone.now())
+
+    })
+
+
+    advertisement.save()
+
+
+
+    messages.success(
+        request,
+        "Payment completed. Waiting for admin approval."
+    )
+
+
+
+    return redirect(
+        "saller_advertisements"
+    )
+
+
+
+
 from django.shortcuts import render, get_object_or_404
 
 def order_list(request):
