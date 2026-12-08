@@ -123,6 +123,10 @@ path("forgot-password/",views.admin_forgot_password,name="admin_forgot_password"
 path( "reset-password/<int:profile_id>/",views.admin_forgot_password_reset,name="admin_forgot_password_reset",),
 path('admin-dashboard/', views.admin_dashboard, name='admin_dashboard'),
 path("advertisement_dashboard/",views.advertisement_dashboard,name="advertisement_dashboard"),
+path('returns/', views.admin_return_list, name='admin_return_list'),
+path('returns/<int:id>/', views.admin_return_detail, name='admin_return_detail'),
+path('returns/<int:id>/edit/',views.admin_return_edit, name='admin_return_edit'),
+path('returns/<int:id>/delete/',views.admin_return_delete,name='admin_return_delete'),
 
 
 
