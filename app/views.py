@@ -5764,3 +5764,77 @@ def admin_seller_tickets_details(request, ticket_id):
         "admins": admins
     })
 
+
+
+
+
+
+
+from django.shortcuts import render, redirect, get_object_or_404
+from .models import Catagory, Product, Placedorderxx
+from django.contrib.auth.decorators import login_required
+from django.contrib.admin.views.decorators import staff_member_required
+
+# ------------------ ADMIN DASHBOARD ------------------
+
+# ------------------ CATEGORY ------------------
+
+def category_list(request):
+    categories = Catagory.objects.all()
+    return render(request, "admin/category_list.html", {"categories": categories})
+
+
+def category_add(request):
+    if request.method == "POST":
+        Catagory.objects.create(
+            name=request.POST["name"],
+            description=request.POST["description"],
+            image=request.FILES.get("image"),
+            status=request.POST.get("status") == "on"
+        )
+        return redirect("category_list")
+    return render(request, "admin/category_form.html")
+
+
+
+
+def category_edit(request, id):
+    category = get_object_or_404(Catagory, id=id)
+
+    # 🔒 Check if any product in this category is ordered
+    if Placedorderxx.objects.filter(product__category=category).exists():
+        messages.error(
+            request,
+            "This category contains products that have been ordered and cannot be edited."
+        )
+        return redirect("category_list")
+
+    if request.method == "POST":
+        category.name = request.POST["name"]
+        category.description = request.POST["description"]
+        category.status = request.POST.get("status") == "on"
+
+        if request.FILES.get("image"):
+            category.image = request.FILES["image"]
+
+        category.save()
+        messages.success(request, "Category updated successfully.")
+        return redirect("category_list")
+
+    return render(request, "admin/category_form.html", {"category": category})
+
+def category_delete(request, id):
+    category = get_object_or_404(Catagory, id=id)
+
+    # 🔒 Check if any product in this category is ordered
+    if Placedorderxx.objects.filter(product__category=category).exists():
+        messages.error(
+            request,
+            "This category contains products that have been ordered and cannot be deleted."
+        )
+    else:
+        category.delete()
+        messages.success(request, "Category deleted successfully.")
+
+    return redirect("category_list")
+
