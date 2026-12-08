@@ -131,6 +131,9 @@ path('admin_unlock_seller/', views.admin_unlock_seller, name='admin_unlock_selle
 path('admin_saller_tickat_dashboard/', views.admin_saller_tickat_dashboard, name='admin_saller_tickat_dashboard'),
 path('ticket/<int:ticket_id>/update/', views.admin_update_ticket, name='admin_update_ticket'),
 path('admin_seller_tickets_details/<int:ticket_id>/details/',views.admin_seller_tickets_details,name='admin_seller_tickets_details'),
-
+path("category/", views.category_list, name="category_list"),
+path("category/add/", views.category_add, name="category_add"),
+path('category/edit/<int:id>/', views.category_edit, name='category_edit'),
+path('category/delete/<int:id>/', views.category_delete, name='category_delete'),
 
 ]
