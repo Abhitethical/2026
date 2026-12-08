@@ -6609,3 +6609,1099 @@ def update_order_status(request, id):
         order.save()
     return redirect("order_list")
 
+
+
+
+
+from datetime import timedelta
+
+from django.db.models import (
+    F,
+    Sum,
+    Value,
+    DecimalField,
+    ExpressionWrapper,
+    CharField,
+)
+from django.db.models.functions import Coalesce
+from django.shortcuts import render
+from django.utils.timezone import now
+
+from .models import Placedorderxx
+
+
+def sales_report(request):
+
+    today = now().date()
+
+    week_ago = today - timedelta(days=7)
+    month_ago = today - timedelta(days=30)
+    year_ago = today - timedelta(days=365)
+
+
+    revenue_expression = ExpressionWrapper(
+        F('total_amount'),
+        output_field=DecimalField(
+            max_digits=12,
+            decimal_places=2
+        )
+    )
+
+
+    daily_sales = (
+        Placedorderxx.objects
+        .filter(
+            ordered_date__date=today,
+            status='completed'
+        )
+        .select_related('product')
+        .order_by('-ordered_date')
+    )
+
+    daily_total_quantity = (
+        daily_sales.aggregate(
+            total_qty=Sum('quantity')
+        )['total_qty'] or 0
+    )
+
+    daily_revenue = (
+        daily_sales.aggregate(
+            total_revenue=Sum(revenue_expression)
+        )['total_revenue'] or 0
+    )
+
+ 
+    weekly_sales = (
+        Placedorderxx.objects
+        .filter(
+            ordered_date__date__gte=week_ago,
+            status='completed'
+        )
+        .select_related('product')
+        .order_by('-ordered_date')
+    )
+
+    weekly_total_quantity = (
+        weekly_sales.aggregate(
+            total_qty=Sum('quantity')
+        )['total_qty'] or 0
+    )
+
+    weekly_revenue = (
+        weekly_sales.aggregate(
+            total_revenue=Sum(revenue_expression)
+        )['total_revenue'] or 0
+    )
+
+
+    monthly_sales = (
+        Placedorderxx.objects
+        .filter(
+            ordered_date__date__gte=month_ago,
+            status='completed'
+        )
+        .select_related('product')
+        .order_by('-ordered_date')
+    )
+
+    monthly_total_quantity = (
+        monthly_sales.aggregate(
+            total_qty=Sum('quantity')
+        )['total_qty'] or 0
+    )
+
+    monthly_revenue = (
+        monthly_sales.aggregate(
+            total_revenue=Sum(revenue_expression)
+        )['total_revenue'] or 0
+    )
+
+  
+    yearly_sales = (
+        Placedorderxx.objects
+        .filter(
+            ordered_date__date__gte=year_ago,
+            status='completed'
+        )
+        .select_related('product')
+        .order_by('-ordered_date')
+    )
+
+    yearly_total_quantity = (
+        yearly_sales.aggregate(
+            total_qty=Sum('quantity')
+        )['total_qty'] or 0
+    )
+
+    yearly_revenue = (
+        yearly_sales.aggregate(
+            total_revenue=Sum(revenue_expression)
+        )['total_revenue'] or 0
+    )
+
+    product_summary = (
+        Placedorderxx.objects
+        .filter(
+            status='completed'
+        )
+        .values(
+            'product_name'
+        )
+        .annotate(
+            total_quantity=Sum('quantity'),
+            total_price=Sum('total_amount')
+        )
+        .order_by('-total_quantity')
+    )
+
+
+    context = {
+
+        # Sales QuerySets
+        'daily_sales': daily_sales,
+        'weekly_sales': weekly_sales,
+        'monthly_sales': monthly_sales,
+        'yearly_sales': yearly_sales,
+
+        # Quantities
+        'daily_total_quantity': daily_total_quantity,
+        'weekly_total_quantity': weekly_total_quantity,
+        'monthly_total_quantity': monthly_total_quantity,
+        'yearly_total_quantity': yearly_total_quantity,
+
+        # Revenue
+        'daily_revenue': daily_revenue,
+        'weekly_revenue': weekly_revenue,
+        'monthly_revenue': monthly_revenue,
+        'yearly_revenue': yearly_revenue,
+
+        # Product summary
+        'product_summary': product_summary,
+    }
+
+    return render(
+        request,
+        'admin/sales_report.html',
+        context
+    )
+
+from django.shortcuts import render
+from django.contrib.auth.models import User
+from .models import UserLoginHistory
+
+def user_login_history_view(request):
+    # Fetch all users
+    users = User.objects.all()
+    
+    # Prepare data
+    data = []
+    for user in users:
+        for history in user.login_history.all().order_by('-login_time'):
+            data.append({
+                'username': user.username,
+                'email': user.email,
+                'login_time': history.login_time,
+                'logout_time': history.logout_time,
+            })
+
+    return render(request, 'admin/user_login_history.html', {'data': data})
+
+
+
+from django.shortcuts import render
+from django.db.models import Sum
+from django.contrib.auth.models import User
+
+from .models import Placedorderxx, SellerProfile
+
+
+def top_selling_products(request):
+
+    # ---------------------------------------------------------
+    # TOP 5 SELLING PRODUCTS
+    # ---------------------------------------------------------
+    sales = (
+        Placedorderxx.objects
+        .filter(
+            status__in=['delivered', 'completed'],
+            product__isnull=False
+        )
+        .values(
+            'product_id',
+            'product__name',
+            'product__vendor'
+        )
+        .annotate(
+            total_sold=Sum('quantity')
+        )
+        .order_by('-total_sold')[:5]
+    )
+
+    labels = []
+    data = []
+    products_data = []
+
+    # ---------------------------------------------------------
+    # LOAD SELLER PROFILES
+    # ---------------------------------------------------------
+    seller_usernames = [
+        item['product__vendor']
+        for item in sales
+        if item['product__vendor']
+    ]
+
+    seller_profiles = (
+        SellerProfile.objects
+        .select_related('user')
+        .filter(user__username__in=seller_usernames)
+    )
+
+    seller_map = {
+        profile.user.username: profile
+        for profile in seller_profiles
+    }
+
+    # ---------------------------------------------------------
+    # HELPER
+    # ---------------------------------------------------------
+    def get_field_value(obj, field_name, default=""):
+        """
+        Safely retrieve SellerProfile field values.
+        This prevents the page from breaking if an optional
+        field is not present or is empty.
+        """
+
+        try:
+            value = getattr(obj, field_name, default)
+
+            if value is None:
+                return default
+
+            return value
+        except Exception:
+            return default
+
+    # ---------------------------------------------------------
+    # BUILD PRODUCT + SELLER DATA
+    # ---------------------------------------------------------
+    for item in sales:
+
+        product_name = item['product__name'] or 'Unknown Product'
+        vendor = item['product__vendor'] or 'Unknown Seller'
+        total_sold = item['total_sold'] or 0
+
+        labels.append(product_name)
+        data.append(total_sold)
+
+        profile = seller_map.get(vendor)
+
+        seller = {
+            "username": vendor,
+            "email": "",
+            "first_name": "",
+            "last_name": "",
+            "full_name": vendor,
+            "company": "",
+            "mobile": "",
+            "phone": "",
+            "address": "",
+            "state": "",
+            "city": "",
+            "pincode": "",
+            "country": "",
+            "business_type": "",
+            "gst_number": "",
+            "pan_number": "",
+            "aadhar_number": "",
+            "profile_photo": "",
+            "seller_id": "",
+            "status": "",
+        }
+
+        # -----------------------------------------------------
+        # USER DETAILS
+        # -----------------------------------------------------
+        if profile and profile.user:
+
+            user = profile.user
+
+            seller["username"] = user.username or vendor
+            seller["email"] = user.email or ""
+            seller["first_name"] = user.first_name or ""
+            seller["last_name"] = user.last_name or ""
+
+            full_name = (
+                f"{user.first_name} {user.last_name}"
+            ).strip()
+
+            seller["full_name"] = (
+                full_name
+                if full_name
+                else user.username
+            )
+
+            seller["status"] = (
+                "Active"
+                if user.is_active
+                else "Inactive"
+            )
+
+        # -----------------------------------------------------
+        # SELLER PROFILE DETAILS
+        # -----------------------------------------------------
+        if profile:
+
+            seller["seller_id"] = str(
+                get_field_value(profile, "id", "")
+            )
+
+            seller["company"] = str(
+                get_field_value(profile, "company", "")
+            )
+
+            seller["mobile"] = str(
+                get_field_value(profile, "mobile", "")
+            )
+
+            seller["phone"] = str(
+                get_field_value(profile, "phone", "")
+            )
+
+            seller["address"] = str(
+                get_field_value(profile, "address", "")
+            )
+
+            seller["state"] = str(
+                get_field_value(profile, "state", "")
+            )
+
+            seller["city"] = str(
+                get_field_value(profile, "city", "")
+            )
+
+            seller["pincode"] = str(
+                get_field_value(profile, "pincode", "")
+            )
+
+            seller["country"] = str(
+                get_field_value(profile, "country", "")
+            )
+
+            seller["business_type"] = str(
+                get_field_value(profile, "business_type", "")
+            )
+
+            seller["gst_number"] = str(
+                get_field_value(profile, "gst_number", "")
+            )
+
+            seller["pan_number"] = str(
+                get_field_value(profile, "pan_number", "")
+            )
+
+            seller["aadhar_number"] = str(
+                get_field_value(profile, "aadhar_number", "")
+            )
+
+            # -------------------------------------------------
+            # PROFILE PHOTO
+            # -------------------------------------------------
+            profile_photo = get_field_value(
+                profile,
+                "profile_photo",
+                ""
+            )
+
+            try:
+                if profile_photo:
+                    seller["profile_photo"] = profile_photo.url
+            except Exception:
+                seller["profile_photo"] = ""
+
+        # -----------------------------------------------------
+        # PRODUCT INFORMATION
+        # -----------------------------------------------------
+        products_data.append({
+            "product_id": item["product_id"],
+            "name": product_name,
+            "vendor": vendor,
+            "units": int(total_sold),
+            "seller": seller,
+        })
+
+    # ---------------------------------------------------------
+    # TOP SELLER
+    # ---------------------------------------------------------
+    seller_sales = {}
+
+    for item in products_data:
+
+        seller_name = (
+            item["seller"].get("company")
+            or item["seller"].get("full_name")
+            or item["vendor"]
+        )
+
+        seller_sales[seller_name] = (
+            seller_sales.get(seller_name, 0)
+            + item["units"]
+        )
+
+    top_seller = "—"
+
+    if seller_sales:
+        top_seller = max(
+            seller_sales,
+            key=seller_sales.get
+        )
+
+    # ---------------------------------------------------------
+    # CONTEXT
+    # ---------------------------------------------------------
+    context = {
+        "labels": labels,
+        "data": data,
+        "products_data": products_data,
+        "top_seller": top_seller,
+    }
+
+    return render(
+        request,
+        "admin/top_selling_products.html",
+        context
+    )
+
+
+# views.py
+from django.shortcuts import render
+from django.db.models import Count
+from .models import Placedorderxx
+
+def order_status_chart(request):
+    orders = (
+        Placedorderxx.objects
+        .values('status')
+        .annotate(total=Count('id'))
+    )
+
+    labels = [o['status'].capitalize() for o in orders]
+    data = [o['total'] for o in orders]
+
+    return render(request, 'admin/order_status_chart.html', {
+        'labels': labels,
+        'data': data
+    })
+
+
+
+
+
+
+from datetime import timedelta
+
+from django.shortcuts import render
+from django.db.models import (
+    Sum,
+    F,
+    DecimalField,
+    ExpressionWrapper,
+)
+from django.db.models.functions import TruncDate
+from django.utils import timezone
+
+from .models import Placedorderxx, SellerProfile
+
+
+def admin_line_sales(request):
+
+    today = timezone.now().date()
+
+    start_date = today - timedelta(days=6)
+
+    revenue_expression = ExpressionWrapper(
+        F("quantity") * F("selling_price"),
+        output_field=DecimalField(
+            max_digits=14,
+            decimal_places=2
+        )
+    )
+
+    base_sales = (
+        Placedorderxx.objects
+        .filter(
+            status__in=[
+                "delivered",
+                "completed"
+            ],
+            created_at__date__gte=start_date,
+            created_at__date__lte=today
+        )
+        .annotate(
+            day=TruncDate("created_at"),
+            revenue=revenue_expression
+        )
+    )
+
+    daily_sales = (
+        base_sales
+        .values("day")
+        .annotate(
+            total=Sum("revenue")
+        )
+        .order_by("day")
+    )
+
+
+    daily_sales_map = {
+        item["day"]: float(
+            item["total"] or 0
+        )
+        for item in daily_sales
+    }
+
+
+    labels = []
+
+    data = []
+
+    full_dates = []
+
+
+    for i in range(7):
+
+        day = start_date + timedelta(days=i)
+
+        full_dates.append(day)
+
+        labels.append(
+            day.strftime("%a")
+        )
+
+        data.append(
+            daily_sales_map.get(
+                day,
+                0
+            )
+        )
+
+
+    seller_daily_sales = (
+        base_sales
+        .values(
+            "day",
+            "vendor"
+        )
+        .annotate(
+            total=Sum("revenue"),
+            units=Sum("quantity")
+        )
+        .order_by(
+            "day",
+            "-total"
+        )
+    )
+
+    seller_totals = (
+        base_sales
+        .values("vendor")
+        .annotate(
+            total_revenue=Sum("revenue"),
+            total_units=Sum("quantity")
+        )
+        .order_by("-total_revenue")
+    )
+
+    seller_usernames = list(
+        seller_totals.values_list(
+            "vendor",
+            flat=True
+        )
+    )
+
+
+    seller_profiles = (
+        SellerProfile.objects
+        .select_related("user")
+        .filter(
+            user__username__in=seller_usernames
+        )
+    )
+
+
+    seller_profile_map = {
+        profile.user.username: profile
+        for profile in seller_profiles
+    }
+
+    def get_field(
+        obj,
+        field,
+        default=""
+    ):
+
+        try:
+
+            value = getattr(
+                obj,
+                field,
+                default
+            )
+
+            if value is None:
+                return default
+
+            return str(value)
+
+        except Exception:
+
+            return default
+
+    sellers_data = []
+
+
+    for seller_item in seller_totals:
+
+        username = (
+            seller_item["vendor"]
+            or "Unknown Seller"
+        )
+
+
+        profile = seller_profile_map.get(
+            username
+        )
+
+
+        seller = {
+
+            "username":
+                username,
+
+            "full_name":
+                username,
+
+            "email":
+                "",
+
+            "company":
+                "",
+
+            "mobile":
+                "",
+
+            "phone":
+                "",
+
+            "address":
+                "",
+
+            "city":
+                "",
+
+            "state":
+                "",
+
+            "pincode":
+                "",
+
+            "country":
+                "",
+
+            "business_type":
+                "",
+
+            "gst_number":
+                "",
+
+            "pan_number":
+                "",
+
+            "aadhar_number":
+                "",
+
+            "profile_photo":
+                "",
+
+            "seller_id":
+                "",
+
+            "status":
+                "Unknown",
+
+            "total_revenue":
+                float(
+                    seller_item[
+                        "total_revenue"
+                    ] or 0
+                ),
+
+            "total_units":
+                int(
+                    seller_item[
+                        "total_units"
+                    ] or 0
+                ),
+
+            "daily_revenue": {},
+
+        }
+
+
+        # -----------------------------------------------------
+        # USER DETAILS
+        # -----------------------------------------------------
+
+        if profile and profile.user:
+
+            user = profile.user
+
+
+            seller["username"] = (
+                user.username
+                or username
+            )
+
+
+            seller["email"] = (
+                user.email
+                or ""
+            )
+
+
+            full_name = (
+                f"{user.first_name} "
+                f"{user.last_name}"
+            ).strip()
+
+
+            seller["full_name"] = (
+                full_name
+                if full_name
+                else user.username
+            )
+
+
+            seller["status"] = (
+                "Active"
+                if user.is_active
+                else "Inactive"
+            )
+
+        if profile:
+
+            seller["seller_id"] = get_field(
+                profile,
+                "id"
+            )
+
+
+            seller["company"] = get_field(
+                profile,
+                "company"
+            )
+
+
+            seller["mobile"] = get_field(
+                profile,
+                "mobile"
+            )
+
+
+            seller["phone"] = get_field(
+                profile,
+                "phone"
+            )
+
+
+            seller["address"] = get_field(
+                profile,
+                "address"
+            )
+
+
+            seller["city"] = get_field(
+                profile,
+                "city"
+            )
+
+
+            seller["state"] = get_field(
+                profile,
+                "state"
+            )
+
+
+            seller["pincode"] = get_field(
+                profile,
+                "pincode"
+            )
+
+
+            seller["country"] = get_field(
+                profile,
+                "country"
+            )
+
+
+            seller["business_type"] = get_field(
+                profile,
+                "business_type"
+            )
+
+
+            seller["gst_number"] = get_field(
+                profile,
+                "gst_number"
+            )
+
+
+            seller["pan_number"] = get_field(
+                profile,
+                "pan_number"
+            )
+
+
+            seller["aadhar_number"] = get_field(
+                profile,
+                "aadhar_number"
+            )
+
+
+            # -------------------------------------------------
+            # PROFILE PHOTO
+            # -------------------------------------------------
+
+            try:
+
+                if profile.profile_photo:
+
+                    seller["profile_photo"] = (
+                        profile.profile_photo.url
+                    )
+
+            except Exception:
+
+                seller["profile_photo"] = ""
+
+
+        # -----------------------------------------------------
+        # SELLER DAILY REVENUE
+        # -----------------------------------------------------
+
+        seller_days = (
+            seller_daily_sales
+            .filter(
+                vendor=username
+            )
+        )
+
+
+        for day_item in seller_days:
+
+            day_key = day_item["day"].isoformat()
+
+            seller["daily_revenue"][
+                day_key
+            ] = float(
+                day_item["total"] or 0
+            )
+
+
+        sellers_data.append(
+            seller
+        )
+    product_totals = (
+        base_sales
+        .values(
+            "product_id",
+            "product_name",
+            "vendor"
+        )
+        .annotate(
+            total_revenue=Sum("revenue"),
+            total_units=Sum("quantity")
+        )
+        .order_by(
+            "-total_revenue"
+        )
+    )
+
+
+    products_data = []
+
+
+    for product in product_totals:
+
+        product_name = (
+            product["product_name"]
+            or "Unknown Product"
+        )
+
+
+        vendor = (
+            product["vendor"]
+            or "Unknown Seller"
+        )
+
+
+        product_daily = (
+            base_sales
+            .filter(
+                product_id=
+                    product["product_id"]
+            )
+            .values("day")
+            .annotate(
+                total=Sum("revenue")
+            )
+            .order_by("day")
+        )
+
+
+        product_daily_map = {
+            item["day"].isoformat():
+                float(
+                    item["total"] or 0
+                )
+            for item in product_daily
+        }
+
+
+        products_data.append({
+
+            "id":
+                product["product_id"],
+
+            "name":
+                product_name,
+
+            "vendor":
+                vendor,
+
+            "total_revenue":
+                float(
+                    product[
+                        "total_revenue"
+                    ] or 0
+                ),
+
+            "total_units":
+                int(
+                    product[
+                        "total_units"
+                    ] or 0
+                ),
+
+            "daily_revenue":
+                product_daily_map,
+
+        })
+
+
+    top_seller = (
+        sellers_data[0]
+        if sellers_data
+        else None
+    )
+
+
+    top_product = (
+        products_data[0]
+        if products_data
+        else None
+    )
+
+
+    total_revenue = sum(data)
+
+    average_revenue = (
+        total_revenue / 7
+        if total_revenue
+        else 0
+    )
+
+
+    highest_revenue = (
+        max(data)
+        if data
+        else 0
+    )
+
+
+    highest_index = (
+        data.index(highest_revenue)
+        if data and highest_revenue
+        else -1
+    )
+
+
+    highest_day = (
+        labels[highest_index]
+        if highest_index >= 0
+        else "—"
+    )
+
+
+    total_units = sum(
+        seller["total_units"]
+        for seller in sellers_data
+    )
+
+    context = {
+
+        # Total daily chart
+        "labels":
+            labels,
+
+        "data":
+            data,
+
+        "full_dates":
+            [
+                day.isoformat()
+                for day in full_dates
+            ],
+
+
+        # Seller information
+        "sellers_data":
+            sellers_data,
+
+
+        # Product information
+        "products_data":
+            products_data,
+
+
+        # Summary
+        "total_revenue":
+            total_revenue,
+
+        "average_revenue":
+            average_revenue,
+
+        "highest_revenue":
+            highest_revenue,
+
+        "highest_day":
+            highest_day,
+
+        "total_units":
+            total_units,
+
+
+        # Top performers
+        "top_seller":
+            top_seller,
+
+        "top_product":
+            top_product,
+    }
+
+
+    return render(
+        request,
+        "admin/admin_line_sales.html",
+        context
+    )
+
