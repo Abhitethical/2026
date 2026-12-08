@@ -142,5 +142,6 @@ path("product/delete/<int:id>/",views.admin_product_delete,name="admin_product_d
 path('admin-orders/', views.admin_order_notifications, name='admin_orders'),
 path('low-stock/', views.low_stock_products, name='low_stock'),
 path('admin-orders/', views.admin_order_notifications, name='admin_orders'),
-
+path("orders/", views.order_list, name="order_list"),
+path("orders/update/<int:id>/", views.update_order_status, name="update_order_status"),
 ]
