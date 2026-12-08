@@ -149,5 +149,8 @@ path('user-login-history/', views.user_login_history_view, name='user_login_hist
 path('top_selling_products/', views.top_selling_products, name='top_selling_products'),
 path('order_status_chart/', views.order_status_chart, name='order_status_chart'),
 path('admin_line_sales/', views.admin_line_sales, name='admin_line_sales'),
+path('admin_seller_bank_list/', views.admin_seller_bank_list, name='admin_seller_bank_list'),
+path('admin_seller_bank_by_seller/<int:seller_id>/banks/',views.admin_seller_bank_by_seller,name='admin_seller_bank_by_seller'),
+path( 'admin_seller_bank_edit/edit/<int:bank_id>/',views.admin_seller_bank_edit,name='admin_seller_bank_edit'),
 
 ]
