@@ -8450,5 +8450,31 @@ def get_bank_details_from_ifsc(ifsc_code):
 
 
 
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+from .models import SellerProfile
+
+# 🔹 List all sellers
+def admin_contoll_seller_details(request):
+    sellers = SellerProfile.objects.select_related('user').all()
+    return render(request, 'admin/admin_contoll_seller_details.html', {'sellers': sellers})
+
+# 🔹 Update seller status (approve/reject/block)
+def admin_seller_update_status(request, id):
+    seller = get_object_or_404(SellerProfile, id=id)
+    
+    if request.method == 'POST':
+        new_status = request.POST.get('status')
+        if new_status in dict(SellerProfile.STATUS_CHOICES).keys():
+            seller.status = new_status
+            seller.save()
+            messages.success(request, f"Seller '{seller.user.username}' status updated to '{new_status}'.")
+        else:
+            messages.error(request, "Invalid status selected.")
+        return redirect('admin_contoll_seller_details')
+    
+    return render(request, 'admin/seller_update_status.html', {'seller': seller})
+
+
 
 
