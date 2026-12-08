@@ -4776,3 +4776,497 @@ def admin_forgot_password_reset(request, profile_id):
     return redirect("admin_login")
 
 
+
+
+
+
+
+
+
+
+
+
+import json
+from decimal import Decimal
+
+from django.contrib.auth.decorators import login_required
+from django.db.models import Sum, F, Count
+from django.shortcuts import render, redirect
+from django.utils import timezone
+
+from .models import (
+    AdminProfilez,
+    CustomerRegistration,
+    SellerProfile,
+    Product,
+    Catagory,
+    Placedorderxx,
+    ReturnRequested,
+    Tickets,
+    Notification,
+    VisitorProfile,
+    VisitorSession,
+    PageVisit,
+    VisitorEvent,
+    LoginHistory,
+    SecurityAuditLog,
+)
+
+def dashboard_money(value):
+    """Format numeric values for the dashboard."""
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError, Decimal):
+        return 0.0
+
+
+def dashboard_record(title, subtitle, details, kind, record_id=None):
+    """Build a JSON-safe object for the detail modal."""
+    return {
+        "title": str(title or "Record"),
+        "subtitle": str(subtitle or ""),
+        "kind": kind,
+        "record_id": record_id,
+        "details": [
+            {"label": str(key), "value": str(value if value not in (None, "") else "—")}
+            for key, value in details.items()
+        ],
+        "details_json": json.dumps({
+            "title": str(title or "Record"),
+            "subtitle": str(subtitle or ""),
+            "kind": kind,
+            "details": [
+                {
+                    "label": str(key),
+                    "value": str(value if value not in (None, "") else "—"),
+                }
+                for key, value in details.items()
+            ],
+        }),
+    }
+
+
+def dashboard_image(field):
+    try:
+        return field.url if field else ""
+    except (ValueError, AttributeError):
+        return ""
+
+
+@login_required
+def admin_dashboard(request):
+    # --------------------------------------------------
+    # ADMIN AUTHENTICATION
+    # --------------------------------------------------
+    if not AdminProfilez.objects.filter(user=request.user).exists():
+        return redirect("admin_login")
+
+    now = timezone.now()
+    today = timezone.localdate()
+
+    # --------------------------------------------------
+    # BASE QUERYSETS
+    # --------------------------------------------------
+    customers_qs = CustomerRegistration.objects.select_related("user").order_by("-created_at")
+    sellers_qs = SellerProfile.objects.select_related("user").order_by("-created_at")
+    products_qs = Product.objects.select_related("category").order_by("-created_at")
+    orders_qs = Placedorderxx.objects.select_related("user", "product").order_by("-created_at")
+    returns_qs = ReturnRequested.objects.select_related("user", "order").order_by("-created_at")
+    tickets_qs = Tickets.objects.select_related("seller", "assigned_to").order_by("-created_at")
+    sessions_qs = VisitorSession.objects.select_related("visitor", "user").order_by("-last_seen")
+
+    # --------------------------------------------------
+    # DASHBOARD COUNTERS
+    # --------------------------------------------------
+    completed_orders = orders_qs.filter(status="completed")
+
+    revenue = completed_orders.aggregate(
+        total=Sum("total_amount")
+    )["total"] or 0
+
+    today_orders = orders_qs.filter(created_at__date=today)
+    today_revenue = today_orders.filter(status="completed").aggregate(
+        total=Sum("total_amount")
+    )["total"] or 0
+
+    metrics = {
+        "customers": CustomerRegistration.objects.count(),
+        "sellers": SellerProfile.objects.count(),
+        "approved_sellers": SellerProfile.objects.filter(status="approved").count(),
+        "pending_sellers": SellerProfile.objects.filter(status="pending").count(),
+        "products": Product.objects.count(),
+        "visible_products": Product.objects.filter(status=True).count(),
+        "orders": orders_qs.count(),
+        "today_orders": today_orders.count(),
+        "pending_orders": orders_qs.filter(status="pending").count(),
+        "processing_orders": orders_qs.filter(status="processing").count(),
+        "shipped_orders": orders_qs.filter(status="shipped").count(),
+        "delivered_orders": orders_qs.filter(status="delivered").count(),
+        "completed_orders": completed_orders.count(),
+        "revenue": dashboard_money(revenue),
+        "today_revenue": dashboard_money(today_revenue),
+        "returns": returns_qs.exclude(status__in=["refunded", "rejected"]).count(),
+        "open_tickets": tickets_qs.filter(
+            status__in=["OPEN", "IN_PROGRESS", "WAITING"]
+        ).count(),
+        "active_visitors": sessions_qs.filter(
+            is_active=True, last_seen__gte=now - timezone.timedelta(minutes=30)
+        ).count(),
+        "visitor_profiles": VisitorProfile.objects.count(),
+        "page_visits": PageVisit.objects.count(),
+        "security_events": SecurityAuditLog.objects.filter(
+            created_at__date=today
+        ).count(),
+        "unread_notifications": Notification.objects.filter(
+            is_read=False
+        ).count(),
+    }
+
+    # --------------------------------------------------
+    # PRODUCT STOCK
+    # Assumes quantity <= 0 is out of stock and
+    # quantity <= 10 is low stock.
+    # --------------------------------------------------
+    out_of_stock_qs = products_qs.filter(quantity__lte=0)
+    low_stock_qs = products_qs.filter(quantity__gt=0, quantity__lte=10)
+
+    metrics["out_of_stock"] = out_of_stock_qs.count()
+    metrics["low_stock"] = low_stock_qs.count()
+
+    # --------------------------------------------------
+    # CLICKABLE TABLE DATA
+    # --------------------------------------------------
+    customers = []
+    for obj in customers_qs[:10]:
+        customers.append(dashboard_record(
+            obj.user.username,
+            obj.email,
+            {
+                "Username": obj.user.username,
+                "Email": obj.email,
+                "Phone": obj.phone,
+                "Address": obj.address,
+                "Active": "Yes" if obj.is_active else "No",
+                "Registered": obj.created_at,
+                "Last login": obj.last_login,
+                "Last logout": obj.logout_time,
+                "Profile image": dashboard_image(obj.profile_image),
+            },
+            "customer",
+            obj.pk,
+        ))
+
+    sellers = []
+    for obj in sellers_qs[:10]:
+        sellers.append(dashboard_record(
+            obj.company_name,
+            obj.user.username,
+            {
+                "Username": obj.user.username,
+                "Company": obj.company_name,
+                "Email": obj.email or obj.user.email,
+                "Mobile": obj.mobile_number,
+                "Business type": obj.get_business_type_display(),
+                "Status": obj.get_status_display(),
+                "City": obj.city,
+                "State": obj.state,
+                "Country": obj.country,
+                "Registered": obj.created_at,
+                "GST verified": obj.gst_verified,
+                "Email verified": obj.email_verified,
+                "Bank verified": obj.bank_verified,
+                "Profile image": dashboard_image(obj.profile_photo),
+                "Rejection reason": obj.rejection_reason,
+            },
+            "seller",
+            obj.pk,
+        ))
+
+    products = []
+    for obj in products_qs[:10]:
+        products.append(dashboard_record(
+            obj.name,
+            f"₹{obj.selling_price} · Stock {obj.quantity}",
+            {
+                "Product": obj.name,
+                "Category": obj.category.name if obj.category_id else "—",
+                "Seller": obj.vendor,
+                "Size": obj.get_size_display(),
+                "Quantity": obj.quantity,
+                "Original price": f"₹{obj.original_price}",
+                "Selling price": f"₹{obj.selling_price}",
+                "Final coupon price": f"₹{obj.final_price}",
+                "Coupon": obj.coupon_code,
+                "Coupon discount": f"₹{obj.coupon_discount}",
+                "Coupon expiry": obj.coupon_expiry,
+                "Visible": obj.status,
+                "Trending": obj.trending,
+                "Created": obj.created_at,
+                "Image": dashboard_image(obj.product_image),
+            },
+            "product",
+            obj.pk,
+        ))
+
+    orders = []
+    for obj in orders_qs[:12]:
+        orders.append(dashboard_record(
+            f"Order #{obj.pk}",
+            obj.product_name or (obj.product.name if obj.product_id else "Product removed"),
+            {
+                "Order ID": obj.pk,
+                "Customer": obj.user.username,
+                "Customer email": obj.user.email,
+                "Product": obj.product_name or (
+                    obj.product.name if obj.product_id else "Deleted product"
+                ),
+                "Seller": obj.vendor,
+                "Quantity": obj.quantity,
+                "Unit selling price": obj.selling_price,
+                "Total amount": f"₹{obj.total_amount}",
+                "Status": obj.get_status_display(),
+                "Ordered": obj.ordered_date,
+                "Last updated": obj.updated_by_admin,
+                "Delivery date": obj.delivered_date,
+                "Recipient": obj.name,
+                "Phone": obj.phone,
+                "Address": obj.address,
+                "City": obj.city,
+                "State": obj.state,
+                "Postal code": obj.postal_code,
+                "Coupon": obj.coupon_code,
+                "Coupon discount": obj.coupon_discount,
+                "Snapshot image": dashboard_image(obj.product_image),
+            },
+            "order",
+            obj.pk,
+        ))
+
+    returns = []
+    for obj in returns_qs[:10]:
+        returns.append(dashboard_record(
+            f"Return #{obj.pk}",
+            obj.product_name or f"Order #{obj.order_id}",
+            {
+                "Return ID": obj.pk,
+                "Order ID": obj.order_id,
+                "Customer": obj.user.username,
+                "Seller": obj.vendor,
+                "Product": obj.product_name,
+                "Quantity": obj.quantity,
+                "Status": obj.get_status_display(),
+                "Reason": obj.get_reason_display(),
+                "Description": obj.description,
+                "Refund amount": obj.refund_amount,
+                "Refund method": obj.refund_method,
+                "Transaction ID": obj.transaction_id,
+                "Pickup address": obj.pickup_address,
+                "Pickup date": obj.pickup_date,
+                "Tracking ID": obj.pickup_tracking_id,
+                "Created": obj.created_at,
+            },
+            "return",
+            obj.pk,
+        ))
+
+    tickets = []
+    for obj in tickets_qs[:10]:
+        tickets.append(dashboard_record(
+            obj.ticket_number,
+            obj.title,
+            {
+                "Ticket number": obj.ticket_number,
+                "Seller": obj.seller.username,
+                "Assigned to": obj.assigned_to.username if obj.assigned_to_id else "Unassigned",
+                "Title": obj.title,
+                "Description": obj.description,
+                "Category": obj.get_category_display(),
+                "Priority": obj.get_priority_display(),
+                "Status": obj.get_status_display(),
+                "Department": obj.department,
+                "Due date": obj.due_date,
+                "Created": obj.created_at,
+                "Updated": obj.updated_at,
+                "Admin response": obj.admin_description,
+            },
+            "ticket",
+            obj.pk,
+        ))
+
+    stock_records = []
+    for obj in products_qs.filter(quantity__lte=10)[:15]:
+        stock_records.append(dashboard_record(
+            obj.name,
+            "Out of stock" if obj.quantity <= 0 else "Low stock",
+            {
+                "Product": obj.name,
+                "Product ID": obj.pk,
+                "Seller": obj.vendor,
+                "Category": obj.category.name if obj.category_id else "—",
+                "Remaining quantity": obj.quantity,
+                "Selling price": f"₹{obj.selling_price}",
+                "Stock condition": "Out of stock" if obj.quantity <= 0 else "Low stock",
+                "Product image": dashboard_image(obj.product_image),
+            },
+            "stock",
+            obj.pk,
+        ))
+
+    visitors = []
+    for obj in sessions_qs[:10]:
+        visitors.append(dashboard_record(
+            obj.user.username if obj.user_id else str(obj.visitor.visitor_id),
+            obj.current_url or obj.landing_url or "Visitor session",
+            {
+                "Role": obj.get_role_display(),
+                "Username": obj.user.username if obj.user_id else "Guest",
+                "Visitor ID": obj.visitor.visitor_id,
+                "Current URL": obj.current_url,
+                "Page title": obj.current_title,
+                "Device": obj.device_type,
+                "Browser": obj.browser,
+                "Operating system": obj.operating_system,
+                "Country": obj.country,
+                "City": obj.city,
+                "IP address": obj.ip_address,
+                "Started": obj.started_at,
+                "Last seen": obj.last_seen,
+                "Duration seconds": obj.duration_seconds,
+                "Engagement seconds": obj.engagement_seconds,
+                "Active": obj.is_active,
+                "Referrer": obj.referrer,
+            },
+            "visitor",
+            obj.pk,
+        ))
+
+    # --------------------------------------------------
+    # NOTIFICATIONS: BUILD FROM ACTUAL DATABASE RECORDS
+    # --------------------------------------------------
+    notifications = []
+
+    def add_notification(date, title, message, category, record):
+        notifications.append({
+            "date": date,
+            "title": title,
+            "message": message,
+            "category": category,
+            "record": record,
+        })
+
+    for obj in orders_qs[:8]:
+        record = dashboard_record(
+            f"Order #{obj.pk}",
+            obj.product_name or (obj.product.name if obj.product_id else "Product removed"),
+            {
+                "Order ID": obj.pk,
+                "Customer": obj.user.username,
+                "Product": obj.product_name or (
+                    obj.product.name if obj.product_id else "Deleted product"
+                ),
+                "Quantity": obj.quantity,
+                "Amount": f"₹{obj.total_amount}",
+                "Status": obj.get_status_display(),
+                "Order date": obj.ordered_date,
+                "Address": obj.address,
+            },
+            "order",
+            obj.pk,
+        )
+        add_notification(
+            obj.created_at, "New order", f"Order #{obj.pk} · {obj.user.username}",
+            "order", record
+        )
+
+    for obj in customers_qs[:5]:
+        record = next((x for x in customers if x["record_id"] == obj.pk), None)
+        if record is None:
+            record = dashboard_record(
+                obj.user.username, obj.email,
+                {"Username": obj.user.username, "Email": obj.email, "Phone": obj.phone,
+                 "Registered": obj.created_at, "Address": obj.address},
+                "customer", obj.pk
+            )
+        add_notification(
+            obj.created_at, "Customer registered", obj.user.username, "customer", record
+        )
+
+    for obj in sellers_qs[:5]:
+        record = next((x for x in sellers if x["record_id"] == obj.pk), None)
+        if record is None:
+            record = dashboard_record(
+                obj.company_name, obj.user.username,
+                {"Company": obj.company_name, "Username": obj.user.username,
+                 "Email": obj.email or obj.user.email, "Mobile": obj.mobile_number,
+                 "Status": obj.status, "City": obj.city},
+                "seller", obj.pk
+            )
+        add_notification(
+            obj.created_at, "Seller registered", obj.company_name, "seller", record
+        )
+
+    for obj in out_of_stock_qs[:10]:
+        record = next((x for x in stock_records if x["record_id"] == obj.pk), None)
+        if record:
+            add_notification(
+                now, "Out of stock", obj.name, "stock", record
+            )
+
+    for obj in low_stock_qs[:10]:
+        record = next((x for x in stock_records if x["record_id"] == obj.pk), None)
+        if record:
+            add_notification(
+                now, "Low stock alert", f"{obj.name} · {obj.quantity} remaining",
+                "stock", record
+            )
+
+    for obj in returns_qs.exclude(status__in=["refunded", "rejected"])[:5]:
+        record = next((x for x in returns if x["record_id"] == obj.pk), None)
+        if record:
+            add_notification(
+                obj.created_at, "Return request", f"Return #{obj.pk} · {obj.status}",
+                "return", record
+            )
+
+    for obj in tickets_qs.filter(
+        status__in=["OPEN", "IN_PROGRESS", "WAITING"]
+    )[:5]:
+        record = next((x for x in tickets if x["record_id"] == obj.pk), None)
+        if record:
+            add_notification(
+                obj.created_at, "Support ticket", obj.ticket_number, "ticket", record
+            )
+
+    notifications.sort(key=lambda item: item["date"], reverse=True)
+    notifications = notifications[:30]
+
+    # --------------------------------------------------
+    # ORDER STATUS CHART
+    # --------------------------------------------------
+    status_rows = list(
+        orders_qs.values("status").annotate(total=Count("id")).order_by("status")
+    )
+    status_labels = [row["status"].title() for row in status_rows]
+    status_values = [row["total"] for row in status_rows]
+
+    # --------------------------------------------------
+    # TEMPLATE
+    # --------------------------------------------------
+    context = {
+        "metrics": metrics,
+        "customers": customers,
+        "sellers": sellers,
+        "products": products,
+        "orders": orders,
+        "returns": returns,
+        "tickets": tickets,
+        "stock_records": stock_records,
+        "visitors": visitors,
+        "notifications": notifications,
+        "status_labels_json": json.dumps(status_labels),
+        "status_values_json": json.dumps(status_values),
+        "generated_at": now,
+    }
+
+    return render(request, "admin/admin_dashboard.html", context)
+
