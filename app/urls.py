@@ -119,6 +119,9 @@ urlpatterns=[
 
 
 path('admin-login/', views.admin_login, name='admin_login'),
+path("forgot-password/",views.admin_forgot_password,name="admin_forgot_password",),
+path( "reset-password/<int:profile_id>/",views.admin_forgot_password_reset,name="admin_forgot_password_reset",),
+
 
 
 ]
