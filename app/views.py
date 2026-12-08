@@ -5838,3 +5838,704 @@ def category_delete(request, id):
 
     return redirect("category_list")
 
+
+
+
+
+
+
+
+# ------------------ PRODUCT ------------------
+
+def product_list(request):
+    products = Product.objects.select_related("category")
+    return render(request, "admin/product_list.html", {"products": products})
+
+
+
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.utils.dateparse import parse_date
+
+from .models import Product, Catagory
+
+
+def product_add(request):
+    categories = Catagory.objects.all()
+
+    if request.method == "POST":
+
+        # -----------------------------
+        # BASIC PRODUCT DETAILS
+        # -----------------------------
+        category_id = request.POST.get("category")
+        name = request.POST.get("name", "").strip()
+        vendor = request.POST.get("vendor", "").strip()
+        quantity = request.POST.get("quantity", "").strip()
+
+        original_price = request.POST.get("original_price", "").strip()
+        selling_price = request.POST.get("selling_price", "").strip()
+
+        description = request.POST.get("description", "").strip()
+
+        # -----------------------------
+        # SIZE
+        # -----------------------------
+        size = request.POST.get("size", "").strip()
+
+        # If no size selected, use model default
+        if not size:
+            size = "M"
+
+        # -----------------------------
+        # SIZE PRICES
+        # -----------------------------
+        price_s = request.POST.get("price_s", "").strip()
+        price_m = request.POST.get("price_m", "").strip()
+        price_l = request.POST.get("price_l", "").strip()
+        price_xl = request.POST.get("price_xl", "").strip()
+        price_xxl = request.POST.get("price_xxl", "").strip()
+
+        # If empty, use 0 instead of causing NOT NULL error
+        price_s = float(price_s) if price_s else 0
+        price_m = float(price_m) if price_m else 0
+        price_l = float(price_l) if price_l else 0
+        price_xl = float(price_xl) if price_xl else 0
+        price_xxl = float(price_xxl) if price_xxl else 0
+
+        # -----------------------------
+        # COUPON DETAILS
+        # -----------------------------
+        coupon_code = request.POST.get("coupon_code", "").strip()
+
+        coupon_discount = request.POST.get(
+            "coupon_discount", ""
+        ).strip()
+
+        coupon_discount = (
+            float(coupon_discount)
+            if coupon_discount
+            else 0
+        )
+
+        coupon_expiry = request.POST.get(
+            "coupon_expiry", ""
+        ).strip()
+
+        coupon_expiry = (
+            parse_date(coupon_expiry)
+            if coupon_expiry
+            else None
+        )
+
+        # Checkbox handling
+        coupon_active = (
+            request.POST.get("coupon_active") == "on"
+        )
+
+        coupon_used = (
+            request.POST.get("coupon_used") == "on"
+        )
+
+        # -----------------------------
+        # PRODUCT STATUS
+        # -----------------------------
+        status = (
+            request.POST.get("status") == "on"
+        )
+
+        trending = (
+            request.POST.get("trending") == "on"
+        )
+
+        # -----------------------------
+        # VALIDATION
+        # -----------------------------
+        if not category_id:
+            messages.error(request, "Please select a category.")
+            return render(
+                request,
+                "admin/product_form.html",
+                {"categories": categories}
+            )
+
+        if not name:
+            messages.error(request, "Product name is required.")
+            return render(
+                request,
+                "admin/product_form.html",
+                {"categories": categories}
+            )
+
+        if not vendor:
+            messages.error(request, "Vendor is required.")
+            return render(
+                request,
+                "admin/product_form.html",
+                {"categories": categories}
+            )
+
+        if not quantity:
+            messages.error(request, "Quantity is required.")
+            return render(
+                request,
+                "admin/product_form.html",
+                {"categories": categories}
+            )
+
+        if not original_price:
+            messages.error(
+                request,
+                "Original price is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {"categories": categories}
+            )
+
+        if not selling_price:
+            messages.error(
+                request,
+                "Selling price is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {"categories": categories}
+            )
+
+        if not description:
+            messages.error(
+                request,
+                "Product description is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {"categories": categories}
+            )
+
+        # -----------------------------
+        # CREATE PRODUCT
+        # -----------------------------
+        Product.objects.create(
+
+            # Basic details
+            category_id=category_id,
+            name=name,
+            vendor=vendor,
+            quantity=quantity,
+
+            original_price=original_price,
+            selling_price=selling_price,
+
+            description=description,
+
+            # Main image
+            product_image=request.FILES.get(
+                "product_image"
+            ),
+
+            # Additional images
+            product_image2=request.FILES.get(
+                "product_image2"
+            ),
+
+            product_image3=request.FILES.get(
+                "product_image3"
+            ),
+
+            product_image4=request.FILES.get(
+                "product_image4"
+            ),
+
+            # Size
+            size=size,
+
+            # Coupon
+            coupon_code=coupon_code or None,
+            coupon_discount=coupon_discount,
+            coupon_expiry=coupon_expiry,
+            coupon_active=coupon_active,
+            coupon_used=coupon_used,
+
+            # Product visibility
+            status=status,
+            trending=trending,
+
+            # Size prices
+            price_s=price_s,
+            price_m=price_m,
+            price_l=price_l,
+            price_xl=price_xl,
+            price_xxl=price_xxl,
+        )
+
+        messages.success(
+            request,
+            "Product added successfully."
+        )
+
+        return redirect("product_list")
+
+    return render(
+        request,
+        "admin/product_form.html",
+        {
+            "categories": categories,
+        }
+    )
+
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.utils.dateparse import parse_date
+
+from .models import Product, Catagory, Placedorderxx
+
+
+def product_edit(request, id):
+
+    # Get product
+    product = get_object_or_404(Product, id=id)
+
+    # Get categories
+    categories = Catagory.objects.all()
+
+    # -------------------------------------------------
+    # CHECK IF PRODUCT HAS ALREADY BEEN ORDERED
+    # -------------------------------------------------
+    if Placedorderxx.objects.filter(product=product).exists():
+        messages.error(
+            request,
+            "This product has been ordered by customers and cannot be edited."
+        )
+        return redirect("product_list")
+
+    # -------------------------------------------------
+    # POST
+    # -------------------------------------------------
+    if request.method == "POST":
+
+        # =============================================
+        # BASIC PRODUCT DETAILS
+        # =============================================
+
+        product.name = request.POST.get("name", "").strip()
+
+        product.vendor = request.POST.get(
+            "vendor",
+            ""
+        ).strip()
+
+        quantity = request.POST.get(
+            "quantity",
+            ""
+        ).strip()
+
+        original_price = request.POST.get(
+            "original_price",
+            ""
+        ).strip()
+
+        selling_price = request.POST.get(
+            "selling_price",
+            ""
+        ).strip()
+
+        product.description = request.POST.get(
+            "description",
+            ""
+        ).strip()
+
+        product.category_id = request.POST.get(
+            "category"
+        )
+
+        # =============================================
+        # VALIDATION
+        # =============================================
+
+        if not product.name:
+            messages.error(
+                request,
+                "Product name is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {
+                    "product": product,
+                    "categories": categories
+                }
+            )
+
+        if not product.vendor:
+            messages.error(
+                request,
+                "Vendor is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {
+                    "product": product,
+                    "categories": categories
+                }
+            )
+
+        if not quantity:
+            messages.error(
+                request,
+                "Quantity is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {
+                    "product": product,
+                    "categories": categories
+                }
+            )
+
+        if not original_price:
+            messages.error(
+                request,
+                "Original price is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {
+                    "product": product,
+                    "categories": categories
+                }
+            )
+
+        if not selling_price:
+            messages.error(
+                request,
+                "Selling price is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {
+                    "product": product,
+                    "categories": categories
+                }
+            )
+
+        if not product.description:
+            messages.error(
+                request,
+                "Product description is required."
+            )
+            return render(
+                request,
+                "admin/product_form.html",
+                {
+                    "product": product,
+                    "categories": categories
+                }
+            )
+
+        # =============================================
+        # SAVE BASIC NUMERIC VALUES
+        # =============================================
+
+        product.quantity = int(quantity)
+
+        product.original_price = float(
+            original_price
+        )
+
+        product.selling_price = float(
+            selling_price
+        )
+
+        # =============================================
+        # PRODUCT SIZE
+        # =============================================
+
+        size = request.POST.get(
+            "size",
+            ""
+        ).strip()
+
+        if size:
+            product.size = size
+        else:
+            product.size = "M"
+
+        # =============================================
+        # ADDITIONAL IMAGES
+        # =============================================
+
+        if request.FILES.get("product_image"):
+            product.product_image = request.FILES[
+                "product_image"
+            ]
+
+        if request.FILES.get("product_image2"):
+            product.product_image2 = request.FILES[
+                "product_image2"
+            ]
+
+        if request.FILES.get("product_image3"):
+            product.product_image3 = request.FILES[
+                "product_image3"
+            ]
+
+        if request.FILES.get("product_image4"):
+            product.product_image4 = request.FILES[
+                "product_image4"
+            ]
+
+        # =============================================
+        # COUPON CODE
+        # =============================================
+
+        coupon_code = request.POST.get(
+            "coupon_code",
+            ""
+        ).strip()
+
+        if coupon_code:
+            product.coupon_code = coupon_code
+        else:
+            product.coupon_code = None
+
+        # =============================================
+        # COUPON DISCOUNT
+        # =============================================
+
+        coupon_discount = request.POST.get(
+            "coupon_discount",
+            ""
+        ).strip()
+
+        if coupon_discount:
+            try:
+                product.coupon_discount = float(
+                    coupon_discount
+                )
+            except ValueError:
+                messages.error(
+                    request,
+                    "Invalid coupon discount."
+                )
+                return render(
+                    request,
+                    "admin/product_form.html",
+                    {
+                        "product": product,
+                        "categories": categories
+                    }
+                )
+        else:
+            product.coupon_discount = 0
+
+        # =============================================
+        # COUPON EXPIRY
+        # =============================================
+
+        coupon_expiry = request.POST.get(
+            "coupon_expiry",
+            ""
+        ).strip()
+
+        if coupon_expiry:
+            product.coupon_expiry = parse_date(
+                coupon_expiry
+            )
+
+            if product.coupon_expiry is None:
+                messages.error(
+                    request,
+                    "Invalid coupon expiry date."
+                )
+                return render(
+                    request,
+                    "admin/product_form.html",
+                    {
+                        "product": product,
+                        "categories": categories
+                    }
+                )
+        else:
+            product.coupon_expiry = None
+
+        # =============================================
+        # COUPON ACTIVE
+        # =============================================
+
+        product.coupon_active = (
+            request.POST.get("coupon_active") == "on"
+        )
+
+        # =============================================
+        # COUPON USED
+        # =============================================
+
+        product.coupon_used = (
+            request.POST.get("coupon_used") == "on"
+        )
+
+        # =============================================
+        # PRODUCT STATUS
+        # =============================================
+
+        product.status = (
+            request.POST.get("status") == "on"
+        )
+
+        # =============================================
+        # TRENDING
+        # =============================================
+
+        product.trending = (
+            request.POST.get("trending") == "on"
+        )
+
+        # =============================================
+        # SIZE PRICES
+        # =============================================
+
+        price_fields = [
+            "price_s",
+            "price_m",
+            "price_l",
+            "price_xl",
+            "price_xxl",
+        ]
+
+        for field_name in price_fields:
+
+            value = request.POST.get(
+                field_name,
+                ""
+            ).strip()
+
+            if value:
+
+                try:
+                    setattr(
+                        product,
+                        field_name,
+                        float(value)
+                    )
+
+                except ValueError:
+
+                    messages.error(
+                        request,
+                        f"Invalid value for {field_name.replace('_', ' ').upper()}."
+                    )
+
+                    return render(
+                        request,
+                        "admin/product_form.html",
+                        {
+                            "product": product,
+                            "categories": categories
+                        }
+                    )
+
+            else:
+                # Keep existing database value
+                # instead of saving NULL
+                current_value = getattr(
+                    product,
+                    field_name
+                )
+
+                if current_value is None:
+                    setattr(
+                        product,
+                        field_name,
+                        0
+                    )
+
+        # =============================================
+        # SAVE PRODUCT
+        # =============================================
+
+        product.save()
+
+        messages.success(
+            request,
+            "Product updated successfully."
+        )
+
+        return redirect("product_list")
+
+    # -------------------------------------------------
+    # GET
+    # -------------------------------------------------
+
+    return render(
+        request,
+        "admin/product_form.html",
+        {
+            "product": product,
+            "categories": categories
+        }
+    )
+
+
+
+
+
+
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect
+
+def admin_product_delete(request, id):
+    """
+    Admin can delete any product.
+    Seller ownership restriction is NOT applied here.
+    """
+
+    # Get product without restricting vendor
+    product = get_object_or_404(Product, id=id)
+
+    # Only allow POST deletion
+    if request.method != "POST":
+        messages.error(
+            request,
+            "Invalid request. Product was not deleted."
+        )
+        return redirect("product_list")
+
+    product_name = product.name
+
+    # -----------------------------------------
+    # OPTIONAL: Prevent deletion if ordered
+    # -----------------------------------------
+    is_ordered = Placedorderxx.objects.filter(
+        product=product
+    ).exists()
+
+    if is_ordered:
+        messages.error(
+            request,
+            f'"{product_name}" cannot be deleted because it has already been ordered.'
+        )
+        return redirect("product_list")
+
+    # -----------------------------------------
+    # DELETE PRODUCT
+    # -----------------------------------------
+    product.delete()
+
+    messages.success(
+        request,
+        f'"{product_name}" deleted successfully.'
+    )
+
+    return redirect("product_list")
+
