@@ -8337,3 +8337,118 @@ def admin_line_sales(request):
     )
 
 
+
+
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib.admin.views.decorators import staff_member_required
+from .models import SellerBankDetailxx
+from .forms import SellerBankFormxx
+
+
+def admin_seller_bank_list(request):
+    banks = SellerBankDetailxx.objects.select_related('seller')
+    return render(
+        request,
+        'admin/admin_seller_bank_list.html',
+        {'banks': banks}
+    )
+
+
+def admin_seller_bank_by_seller(request, seller_id):
+    banks = SellerBankDetailxx.objects.filter(
+        seller_id=seller_id
+    ).select_related('seller')
+
+    return render(
+        request,
+        'admin/admin_seller_bank_by_seller.html',
+        {'banks': banks}
+    )
+
+
+
+
+from django.shortcuts import get_object_or_404, redirect, render
+from django.contrib import messages
+from .forms import SellerBankFormxx
+from .models import SellerBankDetailxx
+import requests
+
+def admin_seller_bank_edit(request, bank_id):
+    bank = get_object_or_404(SellerBankDetailxx, id=bank_id)
+
+    if request.method == 'POST':
+        form = SellerBankFormxx(request.POST, instance=bank)
+        if form.is_valid():
+            ifsc = form.cleaned_data.get('ifsc_code', '').strip()
+
+            # Server-side IFSC validation using Razorpay API
+            try:
+                response = requests.get(f'https://ifsc.razorpay.com/{ifsc}', timeout=5)
+                if response.status_code != 200:
+                    messages.error(request, 'Invalid IFSC code. Please enter a correct one.')
+                    return render(request, 'admin/admin_seller_bank_edit.html', {'form': form, 'bank': bank})
+                
+                data = response.json()
+                bank_name = data.get('BANK')
+                branch = data.get('BRANCH')
+                bank_code = data.get('CENTRE') or data.get('MICR') or ''
+
+            except requests.RequestException:
+                messages.error(request, 'Error validating IFSC code. Try again.')
+                return render(request, 'admin/admin_seller_bank_edit.html', {'form': form, 'bank': bank})
+
+            # Save form and update auto-filled fields
+            bank = form.save(commit=False)
+            bank.bank_name = bank_name
+            bank.bank_branch = branch
+            bank.bank_code = bank_code
+
+            # Admin-controlled fields
+            bank.status = request.POST.get('status', bank.status)
+            bank.verified = 'verified' in request.POST
+            if bank.verified:
+                bank.status = 'verified'
+
+            bank.save()
+            messages.success(request, 'Bank details updated successfully.')
+            return redirect('admin_seller_bank_list')
+    else:
+        form = SellerBankFormxx(instance=bank)
+
+    return render(request, 'admin/admin_seller_bank_edit.html', {'form': form, 'bank': bank})
+
+
+
+
+
+# ---------------- BANK VERIFICATION (MOCK) ----------------
+
+
+from django.shortcuts import render, redirect
+from .forms import SellerBankForm
+from .models import SellerBankDetailxx
+import requests
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+
+# Function to get bank details from IFSC
+def get_bank_details_from_ifsc(ifsc_code):
+    url = f"https://ifsc.razorpay.com/{ifsc_code}"
+    try:
+        response = requests.get(url, timeout=5)
+        if response.status_code == 200:
+            data = response.json()
+            return {
+                'bank_name': data.get('BANK'),
+                'bank_branch': data.get('BRANCH'),
+                'bank_code': data.get('BANKCODE')
+            }
+    except Exception as e:
+        print("IFSC lookup failed:", e)
+    return None
+
+
+
+
+
