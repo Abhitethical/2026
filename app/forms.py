@@ -754,3 +754,73 @@ class AdvertisementForm(forms.ModelForm):
 
 
 
+
+
+
+from django import forms
+from .models import Advertisementx
+
+
+class AdminAdvertisementUpdateForm(forms.ModelForm):
+
+    class Meta:
+        model = Advertisementx
+
+        fields = [
+            "start_datetime",
+            "end_datetime",
+        ]
+
+        widgets = {
+            "start_datetime": forms.DateTimeInput(
+                attrs={
+                    "type": "datetime-local",
+                    "class": "form-control",
+                },
+                format="%Y-%m-%dT%H:%M",
+            ),
+
+            "end_datetime": forms.DateTimeInput(
+                attrs={
+                    "type": "datetime-local",
+                    "class": "form-control",
+                },
+                format="%Y-%m-%dT%H:%M",
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if self.instance and self.instance.start_datetime:
+            self.initial["start_datetime"] = (
+                self.instance.start_datetime.strftime(
+                    "%Y-%m-%dT%H:%M"
+                )
+            )
+
+        if self.instance and self.instance.end_datetime:
+            self.initial["end_datetime"] = (
+                self.instance.end_datetime.strftime(
+                    "%Y-%m-%dT%H:%M"
+                )
+            )
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        start = cleaned_data.get("start_datetime")
+        end = cleaned_data.get("end_datetime")
+
+        if start and end and end <= start:
+            raise forms.ValidationError(
+                "End date/time must be after start date/time."
+            )
+
+        return cleaned_data
+
+
+
+
+
+
