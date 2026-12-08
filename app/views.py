@@ -3938,3 +3938,386 @@ def seller_return_detail(request, pk):
         }
     )
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+import secrets
+import string
+import uuid
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import authenticate, login
+from django.contrib.auth.hashers import check_password, make_password
+from django.core.mail import send_mail
+from django.http import JsonResponse
+from django.shortcuts import render, redirect
+from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_http_methods
+
+from .models import AdminProfilez
+
+
+LOGIN_TEMPLATE = "admin/admin_login.html"
+OTP_LENGTH = 7
+OTP_TTL = timedelta(minutes=2)
+OTP_RESEND_COOLDOWN_SECONDS = 30
+MAX_OTP_RESENDS = 3
+MAX_OTP_ATTEMPTS = 3
+LOCK_STEPS = {
+    1: timedelta(minutes=2),
+    2: timedelta(minutes=5),
+    3: timedelta(hours=24),
+}
+FINAL_LOCK = timedelta(hours=24)
+
+
+def get_client_ip(request):
+    # REMOTE_ADDR is correct unless your deployment has a trusted proxy.
+    # Never blindly trust X-Forwarded-For from arbitrary clients.
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def clear_login_challenge(request):
+    for key in (
+        "admin_otp_profile_id",
+        "admin_otp_challenge_id",
+        "admin_otp_username",
+        "admin_otp_started_at",
+        "admin_otp_expires_at",
+        "admin_otp_resends",
+    ):
+        request.session.pop(key, None)
+
+
+def send_security_email(profile, subject, body):
+    if not profile.admin_email or not profile.email_verified:
+        return False
+    try:
+        send_mail(
+            subject=subject,
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[profile.admin_email],
+            fail_silently=False,
+        )
+        return True
+    except Exception:
+        # Configure server-side logging in production; don't expose mail errors.
+        return False
+
+
+def lock_admin(profile, duration, reason):
+    profile.locked_until = timezone.now() + duration
+    profile.clear_otp()
+    profile.save()
+    send_security_email(
+        profile,
+        "ShopKart Admin Security Alert",
+        (
+            f"Hello {profile.user.username},\n\n"
+            "Your ShopKart admin login has been temporarily locked.\n"
+            f"Reason: {reason}\n"
+            f"Unlock time: {timezone.localtime(profile.locked_until):%Y-%m-%d %H:%M:%S %Z}\n\n"
+            "If this was not you, contact your website administrator."
+        ),
+    )
+
+
+def lock_seconds(profile):
+    if not profile or not profile.locked_until:
+        return 0
+    return max(0, int((profile.locked_until - timezone.now()).total_seconds()))
+
+
+def issue_admin_otp(request, profile, force=False):
+    if not profile.admin_email or not profile.email_verified:
+        return False, "Your admin email is not verified. Contact the website administrator."
+
+    now = timezone.now()
+    if not force and profile.otp_hash and profile.otp_expires_at and now < profile.otp_expires_at:
+        return True, ""
+
+    alphabet = string.ascii_uppercase + string.digits
+    code = "".join(secrets.choice(alphabet) for _ in range(OTP_LENGTH))
+    challenge_id = uuid.uuid4().hex
+
+    profile.otp_hash = make_password(code)
+    profile.otp_expires_at = now + OTP_TTL
+    profile.otp_sent_at = now
+    profile.otp_challenge_id = challenge_id
+    # Do not reset the OTP failure counter on resend; otherwise resends could
+    # be used to bypass the three-attempt verification limit.
+    profile.save()
+
+    sent = send_security_email(
+        profile,
+        "Your ShopKart Admin Login OTP",
+        (
+            f"Your ShopKart admin login code is: {code}\n\n"
+            "This code expires in 2 minutes. A newly requested code invalidates "
+            "the previous code. Do not share this code with anyone."
+        ),
+    )
+    if not sent:
+        profile.clear_otp()
+        profile.save()
+        return False, "The OTP email could not be sent. Try again later or contact the administrator."
+
+    request.session["admin_otp_profile_id"] = profile.pk
+    request.session["admin_otp_challenge_id"] = challenge_id
+    request.session["admin_otp_username"] = profile.user.username
+    request.session["admin_otp_started_at"] = now.timestamp()
+    request.session["admin_otp_expires_at"] = (now + OTP_TTL).timestamp()
+    request.session.setdefault("admin_otp_resends", 0)
+    request.session.modified = True
+    return True, ""
+
+
+def login_context(request, show_otp=False, profile=None):
+    context = {
+        "show_otp": show_otp,
+        "lock_seconds": lock_seconds(profile),
+        "otp_expires_at": request.session.get("admin_otp_expires_at", 0),
+        "otp_resends_left": max(0, MAX_OTP_RESENDS - int(request.session.get("admin_otp_resends", 0))),
+        "otp_resend_cooldown": OTP_RESEND_COOLDOWN_SECONDS,
+    }
+    return context
+
+
+@never_cache
+@csrf_protect
+@require_http_methods(["GET", "POST"])
+def admin_login(request):
+    if request.user.is_authenticated:
+        if AdminProfilez.objects.filter(user=request.user).exists():
+            return redirect("admin_dashboard")
+
+    show_otp = bool(request.session.get("admin_otp_profile_id"))
+
+    if request.method == "POST":
+        action = request.POST.get("action", "password")
+
+        # Optional same-page status check: lets a user see a database-backed
+        # lockout timer after entering their username in another browser/device.
+        if action == "check_lock":
+            username = request.POST.get("username", "").strip()
+            profile = AdminProfilez.objects.filter(
+                user__username__iexact=username
+            ).select_related("user").first()
+            seconds = lock_seconds(profile)
+            return JsonResponse({
+                "locked": seconds > 0,
+                "seconds": seconds,
+                "message": (
+                    f"Account locked. Try again in {max(1, (seconds + 59) // 60)} minute(s)."
+                    if seconds > 0 else ""
+                ),
+            })
+
+        if action == "resend_otp":
+            profile_id = request.session.get("admin_otp_profile_id")
+            challenge_id = request.session.get("admin_otp_challenge_id")
+            profile = AdminProfilez.objects.filter(pk=profile_id).select_related("user").first()
+            if not profile or not challenge_id or profile.otp_challenge_id != challenge_id:
+                clear_login_challenge(request)
+                messages.error(request, "Your OTP session expired. Enter your username and password again.")
+                return redirect("admin_login")
+            if profile.is_locked():
+                clear_login_challenge(request)
+                messages.error(request, f"Admin account locked. Try again in about {max(1, (lock_seconds(profile)+59)//60)} minute(s).")
+                return redirect("admin_login")
+
+            resends = int(request.session.get("admin_otp_resends", 0))
+            if resends >= MAX_OTP_RESENDS:
+                messages.error(request, "You have used all 3 OTP resend attempts. Start again after signing in with your password.")
+                return render(request, LOGIN_TEMPLATE, login_context(request, True, profile))
+
+            if profile.otp_sent_at and timezone.now() - profile.otp_sent_at < timedelta(seconds=OTP_RESEND_COOLDOWN_SECONDS):
+                wait = OTP_RESEND_COOLDOWN_SECONDS - int((timezone.now() - profile.otp_sent_at).total_seconds())
+                messages.error(request, f"Please wait {max(1, wait)} seconds before requesting another OTP.")
+                return render(request, LOGIN_TEMPLATE, login_context(request, True, profile))
+
+            # Count each resend, and invalidate the old OTP by issuing a new challenge.
+            request.session["admin_otp_resends"] = resends + 1
+            ok, error = issue_admin_otp(request, profile, force=True)
+            if not ok:
+                messages.error(request, error)
+                clear_login_challenge(request)
+                return redirect("admin_login")
+            messages.success(request, f"A new OTP was sent. It expires in 2 minutes. Resends remaining: {MAX_OTP_RESENDS - resends - 1}.")
+            return render(request, LOGIN_TEMPLATE, login_context(request, True, profile))
+
+        if action == "verify_otp":
+            profile_id = request.session.get("admin_otp_profile_id")
+            challenge_id = request.session.get("admin_otp_challenge_id")
+            profile = AdminProfilez.objects.filter(pk=profile_id).select_related("user").first()
+
+            if not profile or not challenge_id:
+                clear_login_challenge(request)
+                messages.error(request, "Your login session expired. Enter your credentials again.")
+                return redirect("admin_login")
+
+            if profile.is_locked():
+                seconds = lock_seconds(profile)
+                clear_login_challenge(request)
+                messages.error(request, f"Admin account locked. Try again in about {max(1, (seconds + 59)//60)} minute(s).")
+                return redirect("admin_login")
+
+            if profile.otp_challenge_id != challenge_id or not profile.otp_hash:
+                clear_login_challenge(request)
+                messages.error(request, "This OTP is no longer valid. Log in again.")
+                return redirect("admin_login")
+
+            submitted_code = "".join(request.POST.get(f"otp_{i}", "") for i in range(1, OTP_LENGTH + 1)).strip().upper()
+            # Also accept a single hidden field if browser form submission is customized.
+            if not submitted_code:
+                submitted_code = request.POST.get("otp", "").strip().upper()
+
+            valid_code = (
+                profile.otp_expires_at is not None
+                and timezone.now() < profile.otp_expires_at
+                and len(submitted_code) == OTP_LENGTH
+                and all(ch in string.ascii_uppercase + string.digits for ch in submitted_code)
+                and check_password(submitted_code, profile.otp_hash)
+            )
+
+            if not valid_code:
+                profile.otp_attempts += 1
+                if profile.otp_attempts >= MAX_OTP_ATTEMPTS:
+                    lock_admin(profile, FINAL_LOCK, "Three failed OTP submissions")
+                    clear_login_challenge(request)
+                    messages.error(request, "Three OTP attempts failed. Your admin account is locked for 24 hours.")
+                    return redirect("admin_login")
+
+                expired = profile.otp_expires_at is None or timezone.now() >= profile.otp_expires_at
+                if expired:
+                    profile.clear_otp()
+                    profile.save()
+                    clear_login_challenge(request)
+                    messages.error(request, "OTP expired. Enter your username and password to request a new code.")
+                    return redirect("admin_login")
+
+                profile.save()
+                messages.error(request, f"Incorrect OTP. {MAX_OTP_ATTEMPTS - profile.otp_attempts} attempt(s) remaining.")
+                return render(request, LOGIN_TEMPLATE, login_context(request, True, profile))
+
+            user = profile.user
+            if not user.is_active:
+                clear_login_challenge(request)
+                messages.error(request, "This admin account is inactive.")
+                return redirect("admin_login")
+
+            profile.failed_password_attempts = 0
+            profile.otp_attempts = 0
+            profile.last_login_ip = get_client_ip(request)
+            profile.last_login_at = timezone.now()
+            profile.clear_otp()
+            profile.save()
+            clear_login_challenge(request)
+            request.session.flush()
+            login(request, user)
+            request.session.cycle_key()
+            request.session.set_expiry(8 * 60 * 60)
+            return redirect("admin_dashboard")
+
+        # STEP 1: username + password
+        clear_login_challenge(request)
+        username = request.POST.get("username", "").strip()
+        password = request.POST.get("password", "")
+        if not username or not password:
+            messages.error(request, "Enter both username and password.")
+            return render(request, LOGIN_TEMPLATE, {"show_otp": False})
+
+        profile = AdminProfilez.objects.filter(
+            user__username__iexact=username
+        ).select_related("user").first()
+
+        if profile and profile.is_locked():
+            seconds = lock_seconds(profile)
+            messages.error(request, f"Admin account locked. Try again in about {max(1, (seconds+59)//60)} minute(s).")
+            return render(request, LOGIN_TEMPLATE, login_context(request, False, profile))
+
+        user = authenticate(request, username=username, password=password)
+        if not user or not user.is_active or not profile or profile.user_id != user.pk:
+            if profile:
+                profile.failed_password_attempts += 1
+                attempts = profile.failed_password_attempts
+                duration = LOCK_STEPS.get(attempts, FINAL_LOCK)
+                if attempts >= 3:
+                    lock_admin(profile, FINAL_LOCK, f"{attempts} failed password attempts")
+                    messages.error(request, "Three failed password attempts. Your admin account is locked for 24 hours.")
+                else:
+                    profile.locked_until = timezone.now() + duration
+                    profile.save()
+                    mins = int(duration.total_seconds() // 60)
+                    messages.error(request, f"Invalid username or password. Account locked for {mins} minute(s).")
+                return render(request, LOGIN_TEMPLATE, login_context(request, False, profile))
+            messages.error(request, "Invalid username or password.")
+            return render(request, LOGIN_TEMPLATE, {"show_otp": False})
+
+        if not profile.email_verified or not profile.admin_email:
+            messages.error(request, "Your admin email is not verified. Contact the website administrator.")
+            return render(request, LOGIN_TEMPLATE, {"show_otp": False})
+
+        # A correct password does not bypass an existing active lock; that was checked above.
+        profile.failed_password_attempts = 0
+        profile.otp_attempts = 0
+        profile.save()
+        request.session["admin_otp_resends"] = 0
+        ok, error = issue_admin_otp(request, profile, force=True)
+        if not ok:
+            clear_login_challenge(request)
+            messages.error(request, error)
+            return render(request, LOGIN_TEMPLATE, {"show_otp": False})
+
+        messages.success(request, f"OTP sent to your verified admin email ending in {profile.admin_email[-10:]}. It expires in 2 minutes.")
+        return render(request, LOGIN_TEMPLATE, login_context(request, True, profile))
+
+    profile = None
+    if request.session.get("admin_otp_profile_id"):
+        profile = AdminProfilez.objects.filter(pk=request.session.get("admin_otp_profile_id")).first()
+    return render(request, LOGIN_TEMPLATE, login_context(request, show_otp, profile))
+
+
