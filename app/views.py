@@ -5439,3 +5439,209 @@ def admin_return_delete(request, id):
 
 
 
+
+
+
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.models import User
+
+
+
+
+from django.shortcuts import render, redirect
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.models import User
+
+from .models import SellerProfile
+
+
+# ============================================================
+# ADMIN CHECK
+# ============================================================
+
+def is_admin(user):
+    return user.is_authenticated and (
+        user.is_superuser or user.is_staff
+    )
+
+
+# ============================================================
+# ADMIN UNLOCK SELLER
+# ============================================================
+
+@login_required
+def admin_unlock_seller(request):
+
+    if request.method == "POST":
+
+        seller_input = request.POST.get("seller_input", "").strip()
+
+        # ----------------------------------------------------
+        # EMPTY INPUT
+        # ----------------------------------------------------
+        if not seller_input:
+            messages.error(
+                request,
+                "Please enter Seller ID, username, or email."
+            )
+            return redirect("admin_unlock_seller")
+
+        seller = None
+
+        # ====================================================
+        # 1. NUMERIC SELLER ID
+        # ====================================================
+
+        if seller_input.isdigit():
+
+            try:
+                seller = SellerProfile.objects.select_related(
+                    "user"
+                ).get(id=int(seller_input))
+
+            except SellerProfile.DoesNotExist:
+                messages.error(
+                    request,
+                    f"Seller ID '{seller_input}' was not found."
+                )
+                return redirect("admin_unlock_seller")
+
+        # ====================================================
+        # 2. USERNAME OR EMAIL
+        # ====================================================
+
+        else:
+
+            user = None
+
+            # ------------------------------------------------
+            # Try username first
+            # ------------------------------------------------
+
+            try:
+                user = User.objects.get(
+                    username__iexact=seller_input
+                )
+
+            except User.DoesNotExist:
+
+                # --------------------------------------------
+                # Try email
+                # --------------------------------------------
+
+                try:
+                    user = User.objects.get(
+                        email__iexact=seller_input
+                    )
+
+                except User.DoesNotExist:
+                    messages.error(
+                        request,
+                        f"No seller account was found for '{seller_input}'."
+                    )
+                    return redirect("admin_unlock_seller")
+
+                except User.MultipleObjectsReturned:
+                    messages.error(
+                        request,
+                        "Multiple accounts use this email address. "
+                        "Please use the Seller ID or username."
+                    )
+                    return redirect("admin_unlock_seller")
+
+            # ------------------------------------------------
+            # Find SellerProfile
+            # ------------------------------------------------
+
+            try:
+                seller = SellerProfile.objects.select_related(
+                    "user"
+                ).get(user=user)
+
+            except SellerProfile.DoesNotExist:
+                messages.error(
+                    request,
+                    f"User '{seller_input}' does not have a seller profile."
+                )
+                return redirect("admin_unlock_seller")
+
+            except SellerProfile.MultipleObjectsReturned:
+                messages.error(
+                    request,
+                    "Multiple seller profiles are associated with this user. "
+                    "Please use the Seller ID."
+                )
+                return redirect("admin_unlock_seller")
+
+        # ====================================================
+        # SAFETY CHECK
+        # ====================================================
+
+        if seller is None:
+            messages.error(
+                request,
+                "Seller account could not be identified."
+            )
+            return redirect("admin_unlock_seller")
+
+        # ====================================================
+        # GET SELLER USERNAME SAFELY
+        # ====================================================
+
+        seller_username = seller.user.username
+
+        # ====================================================
+        # CHECK CURRENT LOCK STATUS
+        # ====================================================
+
+        if seller.is_locked:
+
+            # ------------------------------------------------
+            # Account is locked → unlock it
+            # ------------------------------------------------
+
+            seller.is_locked = False
+            seller.failed_login_attempts = 0
+            seller.failed_unlock_attempts = 0
+
+            seller.save(
+                update_fields=[
+                    "is_locked",
+                    "failed_login_attempts",
+                    "failed_unlock_attempts",
+                ]
+            )
+
+            messages.success(
+                request,
+                f"Seller account '{seller_username}' "
+                f"has been successfully unlocked."
+            )
+
+        else:
+
+            # ------------------------------------------------
+            # Account is already unlocked
+            # ------------------------------------------------
+
+            messages.warning(
+                request,
+                f"Seller account '{seller_username}' "
+                f"is already unlocked."
+            )
+
+        return redirect("admin_unlock_seller")
+
+    # ========================================================
+    # GET REQUEST
+    # ========================================================
+
+    return render(
+        request,
+        "admin/admin_unlock_seller.html"
+    )
+
+
