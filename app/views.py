@@ -8478,3 +8478,597 @@ def admin_seller_update_status(request, id):
 
 
 
+
+from django.conf import settings
+from django.core.mail import send_mail
+from django.contrib import messages
+from django.shortcuts import get_object_or_404, render, redirect
+
+from .models import SellerProfile
+
+
+def send_seller_email(subject, message, seller):
+    """
+    Send email to seller.
+
+    Priority:
+    1. SellerProfile.email
+    2. User.email
+    """
+
+    recipient = (
+        seller.email
+        or getattr(seller.user, "email", "")
+    )
+
+    if not recipient:
+        return False
+
+    try:
+
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=getattr(
+                settings,
+                "DEFAULT_FROM_EMAIL",
+                None
+            ),
+            recipient_list=[recipient],
+            fail_silently=False,
+        )
+
+        return True
+
+    except Exception as e:
+
+        print(
+            f"Seller email failed for seller "
+            f"{seller.id}: {e}"
+        )
+
+        return False
+
+
+def admin_seller_detail(request, id):
+
+    seller = get_object_or_404(
+        SellerProfile.objects.select_related("user"),
+        id=id
+    )
+
+
+    if request.method == "POST":
+
+        old_status = seller.status
+
+        old_is_locked = seller.is_locked
+
+        old_block_reason = (
+            seller.account_block_reason or ""
+        )
+
+        seller.email = request.POST.get(
+            "email",
+            seller.email or ""
+        ).strip()
+
+        seller.mobile_number = request.POST.get(
+            "mobile_number",
+            seller.mobile_number or ""
+        ).strip()
+
+        seller.gender = request.POST.get(
+            "gender",
+            seller.gender or ""
+        )
+
+        date_of_birth = request.POST.get(
+            "date_of_birth"
+        )
+
+        if date_of_birth:
+            seller.date_of_birth = date_of_birth
+        else:
+            seller.date_of_birth = None
+
+
+        wedding_anniversary = request.POST.get(
+            "wedding_anniversary"
+        )
+
+        if wedding_anniversary:
+            seller.wedding_anniversary = (
+                wedding_anniversary
+            )
+        else:
+            seller.wedding_anniversary = None
+
+
+        seller.business_type = request.POST.get(
+            "business_type",
+            seller.business_type
+        )
+
+        seller.company_name = request.POST.get(
+            "company_name",
+            seller.company_name or ""
+        ).strip()
+
+        seller.gstinnamber = request.POST.get(
+            "gstinnamber",
+            seller.gstinnamber or ""
+        ).strip()
+
+        seller.tax_classification = request.POST.get(
+            "tax_classification",
+            seller.tax_classification or ""
+        ).strip()
+
+        seller.address = request.POST.get(
+            "address",
+            seller.address or ""
+        )
+
+        seller.country = request.POST.get(
+            "country",
+            seller.country or ""
+        )
+
+        seller.state = request.POST.get(
+            "state",
+            seller.state or ""
+        )
+
+        seller.city = request.POST.get(
+            "city",
+            seller.city or ""
+        )
+
+        seller.pincode = request.POST.get(
+            "pincode",
+            seller.pincode or ""
+        )
+
+        new_status = request.POST.get(
+            "status",
+            seller.status
+        )
+
+        valid_statuses = dict(
+            SellerProfile.STATUS_CHOICES
+        ).keys()
+
+        if new_status in valid_statuses:
+            seller.status = new_status
+        else:
+            seller.status = old_status
+
+        rejection_reason = request.POST.get(
+            "rejection_reason",
+            ""
+        ).strip()
+
+
+        if seller.status == "rejected":
+
+            if not rejection_reason:
+
+                messages.error(
+                    request,
+                    "Please enter a rejection reason."
+                )
+
+                return render(
+                    request,
+                    "admin/admin_seller_detail.html",
+                    {
+                        "seller": seller,
+                        "status_choices":
+                            SellerProfile.STATUS_CHOICES,
+                        "business_types":
+                            SellerProfile.BUSINESS_TYPES,
+                    }
+                )
+
+            seller.rejection_reason = (
+                rejection_reason
+            )
+
+
+        login_attempts = request.POST.get(
+            "login_attempts",
+            "0"
+        )
+
+        try:
+
+            seller.login_attempts = max(
+                0,
+                int(login_attempts)
+            )
+
+        except (ValueError, TypeError):
+
+            seller.login_attempts = 0
+
+
+        new_is_locked = (
+            request.POST.get("is_locked") == "True"
+        )
+
+        seller.is_locked = new_is_locked
+
+        account_block_reason = request.POST.get(
+            "account_block_reason",
+            ""
+        ).strip()
+
+
+        if new_is_locked:
+
+            if not account_block_reason:
+
+                messages.error(
+                    request,
+                    "Please enter an account block reason."
+                )
+
+                return render(
+                    request,
+                    "admin/admin_seller_detail.html",
+                    {
+                        "seller": seller,
+                        "status_choices":
+                            SellerProfile.STATUS_CHOICES,
+                        "business_types":
+                            SellerProfile.BUSINESS_TYPES,
+                    }
+                )
+
+            seller.account_block_reason = (
+                account_block_reason
+            )
+
+        else:
+
+            # Clear block reason after account is unlocked.
+            seller.account_block_reason = ""
+
+        seller.terms_accepted = (
+            request.POST.get(
+                "terms_accepted"
+            ) == "on"
+        )
+
+        seller.privacy_policy_accepted = (
+            request.POST.get(
+                "privacy_policy_accepted"
+            ) == "on"
+        )
+
+        seller.return_policy_accepted = (
+            request.POST.get(
+                "return_policy_accepted"
+            ) == "on"
+        )
+
+        seller.commission_agreement_accepted = (
+            request.POST.get(
+                "commission_agreement_accepted"
+            ) == "on"
+        )
+
+
+        seller.mobile_verified = (
+            request.POST.get(
+                "mobile_verified"
+            ) == "on"
+        )
+
+        seller.email_verified = (
+            request.POST.get(
+                "email_verified"
+            ) == "on"
+        )
+
+        seller.bank_verified = (
+            request.POST.get(
+                "bank_verified"
+            ) == "on"
+        )
+
+        seller.gst_verified = (
+            request.POST.get(
+                "gst_verified"
+            ) == "on"
+        )
+
+        latitude = request.POST.get(
+            "latitude"
+        )
+
+        if latitude:
+            seller.latitude = latitude
+        else:
+            seller.latitude = None
+
+
+        longitude = request.POST.get(
+            "longitude"
+        )
+
+        if longitude:
+            seller.longitude = longitude
+        else:
+            seller.longitude = None
+
+
+        seller.live_location = request.POST.get(
+            "live_location",
+            seller.live_location or "unknown"
+        )
+
+        if request.FILES.get("profile_photo"):
+
+            seller.profile_photo = (
+                request.FILES["profile_photo"]
+            )
+
+
+        if request.FILES.get("aadhar_image"):
+
+            seller.aadhar_image = (
+                request.FILES["aadhar_image"]
+            )
+
+
+        seller.aadhar_number = request.POST.get(
+            "aadhar_number",
+            seller.aadhar_number or ""
+        ).strip()
+
+
+        if request.FILES.get("pan_image"):
+
+            seller.pan_image = (
+                request.FILES["pan_image"]
+            )
+
+
+        seller.pan_number = request.POST.get(
+            "pan_number",
+            seller.pan_number or ""
+        ).strip()
+
+
+        if request.FILES.get(
+            "partner_kyc_document"
+        ):
+
+            seller.partner_kyc_document = (
+                request.FILES[
+                    "partner_kyc_document"
+                ]
+            )
+
+
+        if request.FILES.get(
+            "director_kyc_document"
+        ):
+
+            seller.director_kyc_document = (
+                request.FILES[
+                    "director_kyc_document"
+                ]
+            )
+
+
+        file_fields = [
+
+            "registered_office_proof",
+
+            "gst_certificate",
+
+            "incorporation_certificate",
+
+            "partnership_deed",
+
+            "llp_agreement",
+
+            "moa_document",
+
+            "aoa_document",
+
+            "udyam_registration",
+
+            "shop_establishment_license",
+
+            "trademark_certificate",
+
+            "brand_authorization_letter",
+
+            "business_license",
+
+        ]
+
+
+        for field_name in file_fields:
+
+            uploaded_file = request.FILES.get(
+                field_name
+            )
+
+            if uploaded_file:
+
+                setattr(
+                    seller,
+                    field_name,
+                    uploaded_file
+                )
+
+        if request.FILES.get(
+            "liveface_scan"
+        ):
+
+            seller.liveface_scan = (
+                request.FILES[
+                    "liveface_scan"
+                ]
+            )
+
+        seller.save()
+
+        if (
+            old_status != "rejected"
+            and seller.status == "rejected"
+        ):
+
+            subject = (
+                "Seller Application Rejected"
+            )
+
+            message = f"""
+Dear {seller.company_name or seller.user.username},
+
+Your seller account/application has been rejected by the administrator.
+
+Reason for rejection:
+{seller.rejection_reason}
+
+Seller ID: {seller.id}
+
+Please review the above reason and contact the administrator if you require further clarification.
+
+Regards,
+Admin Team
+"""
+
+            send_seller_email(
+                subject,
+                message,
+                seller
+            )
+
+
+        elif (
+            old_status != "approved"
+            and seller.status == "approved"
+        ):
+
+            subject = (
+                "Seller Account Approved"
+            )
+
+            message = f"""
+Dear {seller.company_name or seller.user.username},
+
+Congratulations!
+
+Your seller account has been approved by the administrator.
+
+Seller ID: {seller.id}
+Company: {seller.company_name}
+
+You can now access your seller account and use the available seller features.
+
+Regards,
+Admin Team
+"""
+
+            send_seller_email(
+                subject,
+                message,
+                seller
+            )
+
+        if (
+            old_is_locked is False
+            and seller.is_locked is True
+        ):
+
+            subject = (
+                "Seller Account Blocked"
+            )
+
+            message = f"""
+Dear {seller.company_name or seller.user.username},
+
+Your seller account has been blocked by the administrator.
+
+Seller ID: {seller.id}
+Company: {seller.company_name or "-"}
+
+Reason for blocking:
+{seller.account_block_reason}
+
+You will not be able to access your seller account while it is blocked.
+
+If you believe this action was taken in error, please contact the administrator/support team.
+
+Regards,
+Admin Team
+"""
+
+            send_seller_email(
+                subject,
+                message,
+                seller
+            )
+
+
+        elif (
+            old_is_locked is True
+            and seller.is_locked is False
+        ):
+
+            subject = (
+                "Seller Account Unlocked"
+            )
+
+            message = f"""
+Dear {seller.company_name or seller.user.username},
+
+Your seller account has been unlocked by the administrator.
+
+Seller ID: {seller.id}
+Company: {seller.company_name or "-"}
+
+You can now log in to your seller account normally.
+
+Regards,
+Admin Team
+"""
+
+            send_seller_email(
+                subject,
+                message,
+                seller
+            )
+
+        messages.success(
+            request,
+            "Seller details updated successfully."
+        )
+
+
+        return redirect(
+            "admin_contoll_seller_details"
+        )
+
+    return render(
+        request,
+        "admin/admin_seller_detail.html",
+        {
+            "seller": seller,
+
+            "status_choices":
+                SellerProfile.STATUS_CHOICES,
+
+            "business_types":
+                SellerProfile.BUSINESS_TYPES,
+        }
+    )
+
+
+
