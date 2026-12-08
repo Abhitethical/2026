@@ -4321,3 +4321,458 @@ def admin_login(request):
     return render(request, LOGIN_TEMPLATE, login_context(request, show_otp, profile))
 
 
+
+
+
+
+
+
+
+
+
+import hashlib
+import secrets
+
+from datetime import timedelta
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.mail import send_mail
+from django.db.models import Q
+from django.shortcuts import render, redirect
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+from django.contrib.auth.decorators import login_required
+
+from .models import AdminProfilez
+
+
+User = get_user_model()
+
+RESET_TIMEOUT_SECONDS = 600  # 10 minutes
+
+
+def _token_hash(token):
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _clear_password_reset(profile):
+    profile.password_reset_token_hash = ""
+    profile.password_reset_expires_at = None
+    profile.save(update_fields=[
+        "password_reset_token_hash",
+        "password_reset_expires_at",
+        "updated_at",
+    ])
+
+
+RESET_TIMEOUT_SECONDS = 10 * 60
+RESET_REQUEST_LIMIT = 3
+RESET_WINDOW_SECONDS = 24 * 60 * 60
+RESET_LOCK_SECONDS = 24 * 60 * 60
+
+
+@require_http_methods(["GET", "POST"])
+def admin_forgot_password(request):
+    context = {
+        "reset_limit": RESET_REQUEST_LIMIT,
+    }
+
+    generic_message = (
+        "If the account is eligible, password-reset instructions "
+        "will be sent to its verified email."
+    )
+
+    if request.method == "POST":
+        identifier = request.POST.get("identifier", "").strip()
+
+        if not identifier:
+            context["error"] = (
+                "Enter your admin username or email."
+            )
+            return render(
+                request, "admin/forgot_password.html", context
+            )
+
+        # Find only an account associated with an admin profile.
+        profile = (
+            AdminProfilez.objects
+            .select_related("user")
+            .filter(
+                Q(user__username__iexact=identifier)
+                | Q(admin_email__iexact=identifier)
+            )
+            .order_by("pk")
+            .first()
+        )
+
+        # Avoid revealing whether an admin account exists.
+        if not profile:
+            context["success"] = generic_message
+            return render(
+                request, "admin/forgot_password.html", context
+            )
+
+        now = timezone.now()
+
+        # Check the separate password-reset lock.
+        if (
+            profile.password_reset_locked_until
+            and profile.password_reset_locked_until > now
+        ):
+            remaining = max(
+                0,
+                int(
+                    (
+                        profile.password_reset_locked_until - now
+                    ).total_seconds()
+                ),
+            )
+
+            context.update({
+                "locked": True,
+                "remaining_seconds": remaining,
+                "error": (
+                    "Password recovery is temporarily locked "
+                    "after reaching the request limit."
+                ),
+                "requests_used": RESET_REQUEST_LIMIT,
+                "requests_remaining": 0,
+            })
+
+            return render(
+                request, "admin/forgot_password.html", context
+            )
+
+        # Start a fresh counting window if the previous one expired.
+        window_start = profile.password_reset_window_start
+
+        if (
+            window_start is None
+            or (now - window_start).total_seconds()
+            >= RESET_WINDOW_SECONDS
+        ):
+            profile.password_reset_window_start = now
+            profile.password_reset_requests = 0
+            profile.password_reset_locked_until = None
+
+        # Clear an expired lock.
+        if (
+            profile.password_reset_locked_until
+            and profile.password_reset_locked_until <= now
+        ):
+            profile.password_reset_locked_until = None
+
+        # Check any other existing admin lock separately.
+        if profile.is_locked():
+            remaining = max(
+                0,
+                int(
+                    (
+                        profile.locked_until - now
+                    ).total_seconds()
+                ),
+            )
+
+            context.update({
+                "locked": True,
+                "remaining_seconds": remaining,
+                "error": "This admin account is temporarily locked.",
+            })
+
+            return render(
+                request, "admin/forgot_password.html", context
+            )
+
+        # Only send password-reset links to verified admin emails.
+        if not profile.email_verified or not profile.admin_email:
+            context["success"] = generic_message
+            return render(
+                request, "admin/forgot_password.html", context
+            )
+
+        # Atomically reserve one of the three allowed requests.
+        # The row lock prevents simultaneous requests from bypassing
+        # the counter on databases that support SELECT FOR UPDATE.
+        with transaction.atomic():
+            locked_profile = (
+                AdminProfilez.objects
+                .select_for_update()
+                .get(pk=profile.pk)
+            )
+
+            now = timezone.now()
+            window_start = locked_profile.password_reset_window_start
+
+            if (
+                window_start is None
+                or (now - window_start).total_seconds()
+                >= RESET_WINDOW_SECONDS
+            ):
+                locked_profile.password_reset_window_start = now
+                locked_profile.password_reset_requests = 0
+                locked_profile.password_reset_locked_until = None
+
+            if (
+                locked_profile.password_reset_locked_until
+                and locked_profile.password_reset_locked_until > now
+            ):
+                remaining = max(
+                    0,
+                    int(
+                        (
+                            locked_profile.password_reset_locked_until
+                            - now
+                        ).total_seconds()
+                    ),
+                )
+                context.update({
+                    "locked": True,
+                    "remaining_seconds": remaining,
+                    "error": (
+                        "Password recovery is temporarily locked."
+                    ),
+                    "requests_used": RESET_REQUEST_LIMIT,
+                    "requests_remaining": 0,
+                })
+                return render(
+                    request, "admin/forgot_password.html", context
+                )
+
+            # Count this request, including a failed email delivery,
+            # so repeated delivery attempts cannot bypass the limit.
+            locked_profile.password_reset_requests += 1
+            used = locked_profile.password_reset_requests
+
+            # The third request is allowed, but starts a 24-hour lock.
+            if used >= RESET_REQUEST_LIMIT:
+                locked_profile.password_reset_locked_until = (
+                    now + timedelta(seconds=RESET_LOCK_SECONDS)
+                )
+
+            locked_profile.save(update_fields=[
+                "password_reset_requests",
+                "password_reset_window_start",
+                "password_reset_locked_until",
+            ])
+
+        # Generate a strong, single-use reset token.
+        token = secrets.token_urlsafe(32)
+        expires_at = timezone.now() + timedelta(
+            seconds=RESET_TIMEOUT_SECONDS
+        )
+
+        profile.password_reset_token_hash = _token_hash(token)
+        profile.password_reset_expires_at = expires_at
+        profile.save(update_fields=[
+            "password_reset_token_hash",
+            "password_reset_expires_at",
+            "updated_at",
+        ])
+
+        reset_path = reverse(
+            "admin_forgot_password_reset",
+            kwargs={"profile_id": profile.pk},
+        )
+        reset_url = request.build_absolute_uri(
+            f"{reset_path}?token={token}"
+        )
+
+        subject = "ShopKart Admin Password Reset"
+        body = (
+            f"Hello {profile.user.username},\n\n"
+            "A password reset was requested for your "
+            "ShopKart administrator account.\n\n"
+            f"Reset your password using this link:\n{reset_url}\n\n"
+            "This link expires in 10 minutes and can be used once.\n\n"
+            "You can request password-reset links up to 3 times "
+            "in a 24-hour period. After the third request, "
+            "password recovery is locked for 24 hours.\n\n"
+            "If you did not request this, ignore this email."
+        )
+
+        try:
+            sent = send_mail(
+                subject,
+                body,
+                settings.DEFAULT_FROM_EMAIL,
+                [profile.admin_email],
+                fail_silently=False,
+            )
+        except Exception:
+            sent = 0
+
+        if not sent:
+            _clear_password_reset(profile)
+            context["error"] = (
+                "We could not send the email. Please try again later."
+            )
+        else:
+            context["success"] = generic_message
+
+        # Show the request allowance after processing.
+        profile.refresh_from_db()
+
+        context["requests_used"] = profile.password_reset_requests
+        context["requests_remaining"] = max(
+            0,
+            RESET_REQUEST_LIMIT - profile.password_reset_requests,
+        )
+
+        # If this was request three, show the lock countdown.
+        if (
+            profile.password_reset_locked_until
+            and profile.password_reset_locked_until > timezone.now()
+        ):
+            context.update({
+                "locked": True,
+                "remaining_seconds": max(
+                    0,
+                    int(
+                        (
+                            profile.password_reset_locked_until
+                            - timezone.now()
+                        ).total_seconds()
+                    ),
+                ),
+            })
+
+    return render(
+        request, "admin/forgot_password.html", context
+    )
+
+
+
+
+
+
+
+
+
+
+@require_http_methods(["GET", "POST"])
+def admin_forgot_password_reset(request, profile_id):
+    profile = (
+        AdminProfilez.objects
+        .select_related("user")
+        .filter(pk=profile_id)
+        .first()
+    )
+
+    token = (
+        request.POST.get("token", "")
+        if request.method == "POST"
+        else request.GET.get("token", "")
+    )
+
+    invalid_message = "This reset link is invalid or expired."
+
+    if not profile:
+        return render(
+            request,
+            "admin/reset_password.html",
+            {"error": invalid_message},
+        )
+
+    if profile.is_locked():
+        remaining = max(
+            0,
+            int(
+                (profile.locked_until - timezone.now()).total_seconds()
+            ),
+        )
+        return render(
+            request,
+            "admin/reset_password.html",
+            {
+                "error": "This admin account is temporarily locked.",
+                "locked": True,
+                "remaining_seconds": remaining,
+            },
+        )
+
+    expiry = profile.password_reset_expires_at
+    expected_hash = profile.password_reset_token_hash
+
+    token_is_valid = (
+        bool(token)
+        and bool(expected_hash)
+        and secrets.compare_digest(
+            hashlib.sha256(token.encode("utf-8")).hexdigest(),
+            expected_hash,
+        )
+        and expiry is not None
+        and timezone.now() < expiry
+        and profile.email_verified
+        and bool(profile.admin_email)
+    )
+
+    if not token_is_valid:
+        return render(
+            request,
+            "admin/reset_password.html",
+            {"error": invalid_message},
+        )
+
+    if request.method == "GET":
+        return render(
+            request,
+            "admin/reset_password.html",
+            {
+                "token": token,
+                "expires_at": expiry,
+            },
+        )
+
+    password1 = request.POST.get("password1", "")
+    password2 = request.POST.get("password2", "")
+
+    if password1 != password2:
+        return render(
+            request,
+            "admin/reset_password.html",
+            {
+                "token": token,
+                "expires_at": expiry,
+                "error": "The passwords do not match.",
+            },
+        )
+
+    try:
+        validate_password(password1, user=profile.user)
+    except ValidationError as exc:
+        return render(
+            request,
+            "admin/reset_password.html",
+            {
+                "token": token,
+                "expires_at": expiry,
+                "errors": exc.messages,
+            },
+        )
+
+    # Change the password.
+    profile.user.set_password(password1)
+    profile.user.save(update_fields=["password"])
+
+    # Invalidate the reset token immediately after successful use.
+    profile.password_reset_token_hash = ""
+    profile.password_reset_expires_at = None
+    profile.save(update_fields=[
+        "password_reset_token_hash",
+        "password_reset_expires_at",
+        "updated_at",
+    ])
+
+    messages.success(
+        request,
+        "Your password has been changed successfully. Please log in.",
+    )
+
+    return redirect("admin_login")
+
+
