@@ -6554,3 +6554,58 @@ def admin_order_notifications(request):
     orders = Placedorderxx.objects.all()
     return render(request, 'admin/admin_orders.html', {'orders': orders})
 
+
+
+
+from django.shortcuts import render, get_object_or_404
+
+def order_list(request):
+
+    orders = (
+        Placedorderxx.objects
+        .select_related("user", "product")
+        .order_by("created_at")
+    )
+
+    if request.method == "POST":
+
+        order_id = request.POST.get("order_id")
+
+        lock_seller = (
+            request.POST.get("lock_seller") == "on"
+        )
+
+        order = get_object_or_404(
+            Placedorderxx,
+            id=order_id
+        )
+
+        # Update status only when supplied
+        status = request.POST.get("status")
+
+        if status:
+            order.status = status
+
+        # Lock / unlock seller access
+        order.updated_by_admin = lock_seller
+
+        order.save()
+
+        # Prevent form resubmission
+        return redirect("order_list")
+
+    return render(
+        request,
+        "admin/order_list.html",
+        {
+            "orders": orders
+        }
+    )
+
+def update_order_status(request, id):
+    order = get_object_or_404(Placedorderxx, id=id)
+    if request.method == "POST":
+        order.status = request.POST["status"]
+        order.save()
+    return redirect("order_list")
+
