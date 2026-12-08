@@ -135,5 +135,9 @@ path("category/", views.category_list, name="category_list"),
 path("category/add/", views.category_add, name="category_add"),
 path('category/edit/<int:id>/', views.category_edit, name='category_edit'),
 path('category/delete/<int:id>/', views.category_delete, name='category_delete'),
+path("product/", views.product_list, name="product_list"),
+path("product/add/", views.product_add, name="product_add"),
+path('saller_product_edit/edit/<int:id>/', views.product_edit, name='saller_product_edit'),
+path("product/delete/<int:id>/",views.admin_product_delete,name="admin_product_delete"),
 
 ]
