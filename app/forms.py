@@ -822,5 +822,27 @@ class AdminAdvertisementUpdateForm(forms.ModelForm):
 
 
 
+from django import forms
+from .models import SellerBankDetailxx
+
+class SellerBankFormxx(forms.ModelForm):
+    class Meta:
+        model = SellerBankDetailxx
+        fields = [
+            'name',
+            'mobile_number',
+            'account_number',
+            'ifsc_code',
+            'bank_name',
+            'bank_branch',
+            'bank_code',
+        ]
+        widgets = {
+            'bank_name': forms.TextInput(attrs={'readonly': 'readonly'}),
+            'bank_branch': forms.TextInput(attrs={'readonly': 'readonly'}),
+            'bank_code': forms.TextInput(attrs={'readonly': 'readonly'}),
+        }
+
+
 
 
