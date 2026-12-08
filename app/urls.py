@@ -147,5 +147,7 @@ path("orders/update/<int:id>/", views.update_order_status, name="update_order_st
 path('sales-report/', views.sales_report, name='sales_report'),
 path('user-login-history/', views.user_login_history_view, name='user_login_history'),
 path('top_selling_products/', views.top_selling_products, name='top_selling_products'),
+path('order_status_chart/', views.order_status_chart, name='order_status_chart'),
+path('admin_line_sales/', views.admin_line_sales, name='admin_line_sales'),
 
 ]
