@@ -5332,3 +5332,110 @@ def advertisement_dashboard(request):
     )
 
 
+
+
+
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib import messages
+from .models import ReturnRequested
+from django.utils import timezone
+
+
+def admin_return_list(request):
+
+    returns = ReturnRequested.objects.all().order_by('-created_at')
+
+    context = {
+        'returns': returns
+    }
+
+    return render(request,
+                  'admin/return_list.html',context)
+
+
+def admin_return_detail(request, id):
+
+    return_request = get_object_or_404(ReturnRequested, id=id)
+
+    context = {
+        'return_request': return_request
+    }
+
+    return render(request,
+                  'admin/return_detail.html',
+                  context)
+
+
+
+def admin_return_edit(request, id):
+
+    return_request = get_object_or_404(ReturnRequested, id=id)
+
+    if request.method == 'POST':
+
+        return_request.status = request.POST.get('status')
+        return_request.reject_reason = request.POST.get('reject_reason')
+
+        return_request.pickup_address = request.POST.get('pickup_address')
+        return_request.pickup_date = request.POST.get('pickup_date')
+        return_request.pickup_time_slot = request.POST.get('pickup_time_slot')
+        return_request.pickup_reason = request.POST.get('pickup_reason')
+
+        return_request.pickup_partner = request.POST.get('pickup_partner')
+        return_request.pickup_tracking_id = request.POST.get('pickup_tracking_id')
+
+        return_request.refund_amount = request.POST.get('refund_amount') or None
+        return_request.refund_method = request.POST.get('refund_method')
+        return_request.transaction_id = request.POST.get('transaction_id')
+        return_request.refund_date = request.POST.get('refund_date')
+        return_request.seller_name = request.POST.get('seller_name')
+        return_request.seller_email = request.POST.get('seller_email')
+        return_request.refund_approved_by = request.POST.get('refund_approved_by')
+
+
+
+        if request.POST.get('refund_date'):
+            return_request.refund_date = request.POST.get('refund_date')
+
+        return_request.refund_approved_by = request.user.username
+
+        return_request.updated_at = timezone.now()
+
+        return_request.save()
+
+        messages.success(request, 'Return request updated successfully.')
+
+        return redirect('admin_return_detail', id=return_request.id)
+
+    context = {
+        'return_request': return_request,
+        'status_choices': ReturnRequested.STATUS_CHOICES
+    }
+
+    return render(request,
+                  'admin/return_edit.html',
+                  context)
+
+def admin_return_delete(request, id):
+
+    return_request = get_object_or_404(ReturnRequested, id=id)
+
+    if request.method == 'POST':
+
+        return_request.delete()
+
+        messages.success(request, 'Return request deleted successfully.')
+
+        return redirect('admin_return_list')
+
+    context = {
+        'return_request': return_request
+    }
+
+    return render(request,
+                  'admin/return_delete.html',
+                  context)
+
+
+
