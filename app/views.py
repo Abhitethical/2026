@@ -5270,3 +5270,65 @@ def admin_dashboard(request):
 
     return render(request, "admin/admin_dashboard.html", context)
 
+
+
+
+
+
+
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, redirect, get_object_or_404
+from django.utils import timezone
+
+from .models import Advertisementx
+from .forms import AdminAdvertisementUpdateForm
+
+@login_required
+def advertisement_dashboard(request):
+
+    ads = Advertisementx.objects.all().order_by("-created_at")
+
+    for ad in ads:
+        ad.update_status(save=True)
+    ads = Advertisementx.objects.all().order_by("-created_at")
+
+    total_ads = ads.count()
+
+    pending_ads = ads.filter(
+        status="WAITING_APPROVAL"
+    ).count()
+
+    approved_ads = ads.filter(
+        status="APPROVED"
+    ).count()
+
+    running_ads = ads.filter(
+        status="RUNNING"
+    ).count()
+
+    expired_ads = ads.filter(
+        status="EXPIRED"
+    ).count()
+
+    rejected_ads = ads.filter(
+        status="REJECTED"
+    ).count()
+
+    context = {
+        "ads": ads,
+        "total_ads": total_ads,
+        "pending_ads": pending_ads,
+        "approved_ads": approved_ads,
+        "running_ads": running_ads,
+        "expired_ads": expired_ads,
+        "rejected_ads": rejected_ads,
+    }
+
+    return render(
+        request,
+        "admin/advertisement_dashboard.html",
+        context,
+    )
+
+
