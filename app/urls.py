@@ -127,6 +127,7 @@ path('returns/', views.admin_return_list, name='admin_return_list'),
 path('returns/<int:id>/', views.admin_return_detail, name='admin_return_detail'),
 path('returns/<int:id>/edit/',views.admin_return_edit, name='admin_return_edit'),
 path('returns/<int:id>/delete/',views.admin_return_delete,name='admin_return_delete'),
+path('admin_unlock_seller/', views.admin_unlock_seller, name='admin_unlock_seller'),
 
 
 
