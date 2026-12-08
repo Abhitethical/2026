@@ -152,5 +152,7 @@ path('admin_line_sales/', views.admin_line_sales, name='admin_line_sales'),
 path('admin_seller_bank_list/', views.admin_seller_bank_list, name='admin_seller_bank_list'),
 path('admin_seller_bank_by_seller/<int:seller_id>/banks/',views.admin_seller_bank_by_seller,name='admin_seller_bank_by_seller'),
 path( 'admin_seller_bank_edit/edit/<int:bank_id>/',views.admin_seller_bank_edit,name='admin_seller_bank_edit'),
+ path('admin_contoll_seller_details/', views.admin_contoll_seller_details, name='admin_contoll_seller_details'),
+path('seller/<int:id>/update_status/', views.admin_seller_update_status, name='admin_seller_update_status'),
 
 ]
