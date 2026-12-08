@@ -128,7 +128,9 @@ path('returns/<int:id>/', views.admin_return_detail, name='admin_return_detail')
 path('returns/<int:id>/edit/',views.admin_return_edit, name='admin_return_edit'),
 path('returns/<int:id>/delete/',views.admin_return_delete,name='admin_return_delete'),
 path('admin_unlock_seller/', views.admin_unlock_seller, name='admin_unlock_seller'),
-
+path('admin_saller_tickat_dashboard/', views.admin_saller_tickat_dashboard, name='admin_saller_tickat_dashboard'),
+path('ticket/<int:ticket_id>/update/', views.admin_update_ticket, name='admin_update_ticket'),
+path('admin_seller_tickets_details/<int:ticket_id>/details/',views.admin_seller_tickets_details,name='admin_seller_tickets_details'),
 
 
 ]
