@@ -154,5 +154,6 @@ path('admin_seller_bank_by_seller/<int:seller_id>/banks/',views.admin_seller_ban
 path( 'admin_seller_bank_edit/edit/<int:bank_id>/',views.admin_seller_bank_edit,name='admin_seller_bank_edit'),
  path('admin_contoll_seller_details/', views.admin_contoll_seller_details, name='admin_contoll_seller_details'),
 path('seller/<int:id>/update_status/', views.admin_seller_update_status, name='admin_seller_update_status'),
+path('seller/<int:id>/', views.admin_seller_detail, name='admin_seller_detail'),
 
 ]
