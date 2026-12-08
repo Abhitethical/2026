@@ -5645,3 +5645,122 @@ def admin_unlock_seller(request):
     )
 
 
+
+
+
+
+
+from django.shortcuts import render, redirect
+from django.contrib.auth.decorators import login_required
+from django.db.models import Sum, Count, F
+from django.utils.timezone import now
+from datetime import timedelta
+
+from .models import (
+     Product,
+     Catagory,
+     Tickets,
+     SellerProfile,
+     Placedorderxx,
+     SiteVisit,
+     CustomerLoginLogout,
+     AdminProfilez
+)
+
+
+def admin_saller_tickat_dashboard(request):
+    tickets = Tickets.objects.all().order_by('-created_at')
+    return render(request, 'admin/admin_saller_tickat_dashboard.html', {'tickets': tickets})
+
+
+# ---------- Admin Update Ticket ----------
+
+def admin_update_ticket(request, ticket_id):
+    ticket = get_object_or_404(Tickets, id=ticket_id)
+    if request.method == 'POST':
+        ticket.status = request.POST['status']
+        ticket.admin_description = request.POST['admin_description']
+        ticket.save()
+        messages.success(request, "Ticket updated successfully!")
+        return redirect('admin_saller_tickat_dashboard')
+    return render(request, 'admin/admin_update_ticket.html', {'ticket': ticket})
+
+
+
+
+
+import uuid
+from django.utils import timezone
+
+def save(self, *args, **kwargs):
+    if not self.ticket_number:
+        self.ticket_number = "TKT-" + uuid.uuid4().hex[:8].upper()
+
+    # Auto resolved_at timestamp
+    if self.status == "RESOLVED" and not self.resolved_at:
+        self.resolved_at = timezone.now()
+
+    super().save(*args, **kwargs)
+
+
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, get_object_or_404, redirect
+from django.contrib import messages
+from django.utils import timezone
+from django.contrib.auth.models import User
+from .models import Tickets, TicketReply
+
+
+@login_required
+def admin_seller_tickets_details(request, ticket_id):
+    ticket = get_object_or_404(Tickets, id=ticket_id)
+
+    if request.method == "POST":
+
+        ticket.status = request.POST.get("status")
+        ticket.priority = request.POST.get("priority")
+
+        assigned_id = request.POST.get("assigned_to")
+        if assigned_id:
+            try:
+                ticket.assigned_to = User.objects.get(id=assigned_id)
+            except User.DoesNotExist:
+                ticket.assigned_to = None
+        else:
+            ticket.assigned_to = None
+
+        ticket.admin_description = request.POST.get("admin_description")
+
+        # ✅ CORRECT RESOLVED LOGIC
+        if ticket.status == "RESOLVED":
+            if ticket.resolved_at is None:
+                ticket.resolved_at = timezone.now()
+        else:
+            ticket.resolved_at = None
+
+        ticket.save()
+
+        # Reply
+        admin_msg = request.POST.get("admin_message")
+        if admin_msg:
+            TicketReply.objects.create(
+                ticket=ticket,
+                user=request.user,
+                message=admin_msg
+            )
+
+        messages.success(request, "Ticket updated successfully!")
+
+        # ✅ VERY IMPORTANT
+        return redirect("admin_seller_tickets_details", ticket_id=ticket.id)
+
+    replies = ticket.replies.all().order_by("created_at")
+    admins = User.objects.filter(is_staff=True)
+
+    return render(request, "admin/admin_seller_tickets_details.html", {
+        "ticket": ticket,
+        "replies": replies,
+        "admins": admins
+    })
+
