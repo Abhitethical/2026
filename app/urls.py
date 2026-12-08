@@ -139,5 +139,8 @@ path("product/", views.product_list, name="product_list"),
 path("product/add/", views.product_add, name="product_add"),
 path('saller_product_edit/edit/<int:id>/', views.product_edit, name='saller_product_edit'),
 path("product/delete/<int:id>/",views.admin_product_delete,name="admin_product_delete"),
+path('admin-orders/', views.admin_order_notifications, name='admin_orders'),
+path('saller_low_stock/', views.saller_low_stock, name='saller_low_stock'),
+path('admin-orders/', views.admin_order_notifications, name='admin_orders'),
 
 ]
