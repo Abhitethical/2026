@@ -6539,3 +6539,18 @@ def admin_product_delete(request, id):
 
     return redirect("product_list")
 
+
+
+from django.shortcuts import render
+from .models import Product
+
+
+def low_stock_products(request):
+    products = Product.objects.filter(quantity__lt=5)
+    return render(request, 'admin/low_stock.html', {'products': products})
+
+
+def admin_order_notifications(request):
+    orders = Placedorderxx.objects.all()
+    return render(request, 'admin/admin_orders.html', {'orders': orders})
+
