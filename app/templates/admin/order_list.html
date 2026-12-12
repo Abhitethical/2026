@@ -31,113 +31,46 @@
 
 <style>
 
-
-
-    
-/* =========================================
-   ADVANCED DARK MODAL BACKGROUND
+    /* =========================================
+   FIX: NAVBAR HIDDEN WHEN MODAL OPENS
 ========================================= */
 
-/* Full-screen dark background */
+/* Keep navbar visible above modal backdrop */
+.navbar,
+.navbar.fixed-top,
+.navbar.sticky-top,
+#adminNavbar,
+.admin-navbar {
+    z-index: 1052 !important;
+    position: relative;
+}
+
+/* Modal backdrop */
 .modal-backdrop {
-    background: #000 !important;
+    z-index: 1055 !important;
 }
 
-.modal-backdrop.show {
-    opacity: 0.88 !important;
-}
-
-/* Modal positioning */
+/* Modal window */
 .modal {
     z-index: 1060 !important;
 }
 
+/* Modal content */
 .modal-dialog {
-    transform: scale(.92);
-    transition: transform .3s ease !important;
+    position: relative;
+    z-index: 1061;
 }
 
-.modal.show .modal-dialog {
-    transform: scale(1);
+/* Ensure modal is not clipped */
+.modal {
+    overflow-x: hidden;
+    overflow-y: auto;
 }
 
-/* Advanced modal appearance */
-.modal-content {
-    background: #ffffff;
-    border: 1px solid rgba(255,255,255,.15);
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow:
-        0 25px 80px rgba(0,0,0,.45),
-        0 0 0 1px rgba(255,255,255,.08);
-}
-
-/* Modal header */
-.modal-header {
-    background: linear-gradient(
-        135deg,
-        #111827,
-        #312e81
-    );
-    color: #fff;
-    padding: 22px 25px;
-    border-bottom: 1px solid rgba(255,255,255,.1);
-}
-
-.modal-header .modal-title {
-    color: #fff;
-}
-
-.modal-header .btn-close {
-    filter: invert(1);
-    opacity: .9;
-}
-
-/* Modal body */
-.modal-body {
-    background: #fff;
-    padding: 25px;
-}
-
-/* Modal footer */
-.modal-footer {
-    background: #f8fafc;
-    border-top: 1px solid #e5e7eb;
-    padding: 16px 24px;
-}
-
-/* Dark background blur */
+/* Prevent unwanted body scrolling */
 body.modal-open {
-    overflow: hidden !important;
+    overflow: hidden;
 }
-
-/* Prevent background interaction */
-body.modal-open > *:not(.modal):not(.modal-backdrop) {
-    pointer-events: none;
-}
-
-/* Keep modal interactive */
-body.modal-open .modal,
-body.modal-open .modal * {
-    pointer-events: auto;
-}
-
-/* Responsive modal */
-@media(max-width:768px) {
-    .modal-dialog {
-        margin: 12px;
-    }
-
-    .modal-content {
-        border-radius: 16px;
-    }
-
-    .modal-body {
-        padding: 16px;
-    }
-}
-
-
     :root {
         --primary: #4f46e5;
         --primary-dark: #4338ca;
