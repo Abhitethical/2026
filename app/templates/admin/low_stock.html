@@ -1712,6 +1712,159 @@
     overflow-x: hidden !important;
 }
 
+
+
+
+
+
+    
+/* =====================================
+   LIGHT WHITE PAGE BACKGROUND
+===================================== */
+
+:root {
+    --bg: #ffffff;
+}
+
+body {
+    background: #ffffff !important;
+    color: #1f2937;
+}
+
+/* Main content background */
+main.container {
+    background: #ffffff;
+}
+
+/* =====================================
+   REDUCE POPUP / MODAL WIDTH
+===================================== */
+
+/* Customer Details Popup */
+#customerDetailsModal .modal-dialog {
+    max-width: 750px;
+    width: calc(100% - 30px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Product Details Popup */
+#productDetailsModal .modal-dialog {
+    max-width: 700px;
+    width: calc(100% - 30px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Image Popup */
+#imageModal .modal-dialog {
+    max-width: 600px;
+    width: calc(100% - 30px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Lock Confirmation Popup */
+#lockModal .modal-dialog {
+    max-width: 420px;
+    width: calc(100% - 30px);
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* =====================================
+   MODAL DESIGN
+===================================== */
+
+.modal-content {
+    background: #ffffff !important;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.12);
+}
+
+.modal-header {
+    background: #ffffff;
+    padding: 16px 20px;
+}
+
+.modal-body {
+    background: #ffffff;
+    padding: 20px !important;
+}
+
+.modal-footer {
+    background: #ffffff;
+    padding: 12px 20px;
+}
+
+/* Customer header */
+.customer-modal-header {
+    background: #ffffff !important;
+    color: #111827 !important;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.customer-modal-subtitle {
+    color: #6b7280 !important;
+}
+
+.customer-modal-header .btn-close {
+    filter: none;
+}
+
+/* Light white detail boxes */
+.detail-item {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+}
+
+/* Product image background */
+.product-details-image-box {
+    background: #ffffff;
+}
+
+/* Coupon box */
+.coupon-box {
+    background: #f8faff;
+}
+
+/* Subtotal */
+.subtotal-box {
+    background: #ffffff;
+}
+
+/* Final total */
+.order-total-box {
+    background: #f8fff9;
+}
+
+/* Deleted product alert */
+.deleted-product-alert {
+    background: #fffaf5;
+}
+
+/* =====================================
+   MOBILE RESPONSIVE
+===================================== */
+
+@media (max-width: 768px) {
+
+    #customerDetailsModal .modal-dialog,
+    #productDetailsModal .modal-dialog,
+    #imageModal .modal-dialog,
+    #lockModal .modal-dialog {
+        width: calc(100% - 20px);
+        max-width: none;
+        margin: 10px auto;
+    }
+
+    .modal-body {
+        padding: 15px !important;
+    }
+
+}
+
 </style>
 {% endblock %}
 
