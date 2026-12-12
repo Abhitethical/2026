@@ -118,6 +118,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+
+
+
+    'home.middleware.TrackVisitMiddleware',
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "home.middleware.ShopKartURLSecurityMiddleware",
 ]
 
 ROOT_URLCONF = 'host.urls'
