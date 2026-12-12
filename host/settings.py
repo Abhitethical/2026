@@ -122,7 +122,6 @@ MIDDLEWARE = [
 
 
     'home.middleware.TrackVisitMiddleware',
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
     "home.middleware.ShopKartURLSecurityMiddleware",
 ]
 
