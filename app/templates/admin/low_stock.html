@@ -1,188 +1,42 @@
 {% extends "adminbase.html" %}
 
-{% block title %}Low Stock Products | ShopKart Admin{% endblock %}
+{% block content %}
 
-{% block page_title %}
-    Low Stock Inventory
-{% endblock %}
+<!DOCTYPE html>
+<html lang="en">
 
-{% block page_subtitle %}
-    Monitor stock levels, identify critical products and manage restocking.
-{% endblock %}
+<head>
 
-{% block extra_css %}
-<style>
+    <meta charset="UTF-8">
 
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
+    <title>Low Stock Products | Inventory</title>
 
+    <!-- Bootstrap 5 -->
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
 
+    <!-- Bootstrap Icons -->
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    >
 
+    <!-- Google Font -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
 
-    
-/* =========================================================
-   FULL SCREEN CENTERED PRODUCT & SELLER MODALS
-   ========================================================= */
+    <style>
 
-.product-details-modal,
-.seller-details-modal {
-    padding: 0 !important;
-    overflow: hidden !important;
-}
-
-.product-details-modal .modal-dialog,
-.seller-details-modal .modal-dialog {
-    width: calc(100% - 40px) !important;
-    max-width: 1500px !important;
-
-    height: calc(100vh - 40px) !important;
-    max-height: calc(100vh - 40px) !important;
-
-    margin: 20px auto !important;
-
-    display: flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-}
-
-.product-details-modal .modal-content,
-.seller-details-modal .modal-content {
-    width: 100% !important;
-    height: 100% !important;
-    max-height: 100% !important;
-
-    display: flex !important;
-    flex-direction: column !important;
-
-    overflow: hidden !important;
-
-    border: none !important;
-    border-radius: 18px !important;
-
-    background: #ffffff;
-}
-
-/* HEADER */
-
-.product-details-modal .product-modal-header,
-.seller-details-modal .seller-modal-header {
-    flex: 0 0 auto !important;
-    position: relative;
-    z-index: 2;
-}
-
-/* BODY SCROLL */
-
-.product-details-modal .product-modal-body,
-.seller-details-modal .seller-modal-body {
-    flex: 1 1 auto !important;
-
-    min-height: 0 !important;
-
-    height: auto !important;
-    max-height: none !important;
-
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-
-    padding: 25px !important;
-
-    overscroll-behavior: contain;
-
-    -webkit-overflow-scrolling: touch;
-}
-
-/* FOOTER ALWAYS VISIBLE */
-
-.product-details-modal .modal-footer,
-.seller-details-modal .modal-footer {
-    flex: 0 0 auto !important;
-
-    position: relative;
-    z-index: 2;
-
-    background: #ffffff !important;
-
-    border-top: 1px solid #e5e7eb !important;
-}
-
-/* PRODUCT IMAGE */
-
-.product-details-modal .product-main-image,
-.product-details-modal .no-image {
-    width: 100% !important;
-    height: clamp(200px, 34vh, 390px) !important;
-}
-
-/* TABLETS */
-
-@media (max-width: 768px) {
-
-    .product-details-modal .modal-dialog,
-    .seller-details-modal .modal-dialog {
-        width: calc(100% - 20px) !important;
-        max-width: none !important;
-
-        height: calc(100dvh - 20px) !important;
-        max-height: calc(100dvh - 20px) !important;
-
-        margin: 10px auto !important;
-    }
-
-    .product-details-modal .product-modal-body,
-    .seller-details-modal .seller-modal-body {
-        padding: 16px !important;
-    }
-
-    .product-details-modal .product-modal-header,
-    .seller-details-modal .seller-modal-header {
-        padding: 15px 16px !important;
-    }
-
-    .product-details-modal .product-main-image,
-    .product-details-modal .no-image {
-        height: 230px !important;
-    }
-}
-
-/* MOBILE */
-
-@media (max-width: 480px) {
-
-    .product-details-modal .modal-dialog,
-    .seller-details-modal .modal-dialog {
-        width: calc(100% - 10px) !important;
-
-        height: calc(100dvh - 10px) !important;
-        max-height: calc(100dvh - 10px) !important;
-
-        margin: 5px auto !important;
-    }
-
-    .product-details-modal .product-modal-header,
-    .seller-details-modal .seller-modal-header {
-        padding: 12px !important;
-    }
-
-    .product-modal-title h5,
-    .seller-modal-title h5 {
-        font-size: 15px !important;
-    }
-
-    .product-details-modal .product-modal-body,
-    .seller-details-modal .seller-modal-body {
-        padding: 12px !important;
-    }
-
-    .product-details-modal .product-main-image,
-    .product-details-modal .no-image {
-        height: 190px !important;
-    }
-}
-
-
-
-    
-:root {
+        :root {
             --primary: #4f46e5;
             --primary-dark: #3730a3;
             --danger: #dc2626;
@@ -1629,246 +1483,102 @@
 
         }
 
-/* Integration with the shared admin dashboard layout */
-.admin-content {
-    max-width: 100% !important;
-}
-
-.page-wrapper {
-    max-width: 1500px;
-    width: 100%;
-    margin: 0 auto;
-    padding: 12px 0 35px;
-}
-
-.page-header {
-    display: none;
-}
-
-@media (max-width: 767px) {
-    .page-wrapper {
-        padding: 8px 0 25px;
-    }
-}
-
-
-/* =========================================================
-   RIGHT-SIDE FULL-DETAIL POPUP
-   Product Details and Seller Full Details open as drawers.
-========================================================= */
-@media (min-width: 769px) {
-    .product-details-modal .modal-dialog,
-    .seller-details-modal .modal-dialog {
-        width: min(1180px, 88vw) !important;
-        max-width: 1180px !important;
-        height: 100vh !important;
-        max-height: 100vh !important;
-        margin: 0 0 0 auto !important;
-        position: absolute;
-        top: 0;
-        right: 0;
-        left: auto;
-        transform: translateX(100%);
-        transition: transform .32s ease-out !important;
-    }
-
-    .product-details-modal.show .modal-dialog,
-    .seller-details-modal.show .modal-dialog {
-        transform: translateX(0);
-    }
-
-    .product-details-modal .modal-content,
-    .seller-details-modal .modal-content {
-        height: 100vh !important;
-        max-height: 100vh !important;
-        border-radius: 18px 0 0 18px !important;
-    }
-}
-
-/* On phones, use almost the complete screen so every detail remains readable. */
-@media (max-width: 768px) {
-    .product-details-modal .modal-dialog,
-    .seller-details-modal .modal-dialog {
-        width: 100vw !important;
-        max-width: 100vw !important;
-        height: 100dvh !important;
-        max-height: 100dvh !important;
-        margin: 0 !important;
-    }
-
-    .product-details-modal .modal-content,
-    .seller-details-modal .modal-content {
-        height: 100dvh !important;
-        max-height: 100dvh !important;
-        border-radius: 0 !important;
-    }
-}
-
-/* Keep the modal body independently scrollable while the header/footer stay visible. */
-.product-details-modal .product-modal-body,
-.seller-details-modal .seller-modal-body {
-    min-height: 0 !important;
-    overflow-y: auto !important;
-    overflow-x: hidden !important;
-}
 
 
 
+        /* PRODUCT DETAILS MODAL */
 
-
-
-    
-/* =====================================
-   LIGHT WHITE PAGE BACKGROUND
-===================================== */
-
-:root {
-    --bg: #ffffff;
-}
-
-body {
-    background: #ffffff !important;
-    color: #1f2937;
-}
-
-/* Main content background */
-main.container {
-    background: #ffffff;
-}
-
-/* =====================================
-   REDUCE POPUP / MODAL WIDTH
-===================================== */
-
-/* Customer Details Popup */
-#customerDetailsModal .modal-dialog {
+.product-details-modal .modal-dialog {
     max-width: 750px;
     width: calc(100% - 30px);
-    margin-left: auto;
-    margin-right: auto;
+    margin: 1rem auto;
 }
 
-/* Product Details Popup */
-#productDetailsModal .modal-dialog {
-    max-width: 700px;
+.product-details-modal .modal-content {
+    border: 0;
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+
+/* SELLER DETAILS MODAL */
+
+.seller-details-modal .modal-dialog {
+    max-width: 750px;
     width: calc(100% - 30px);
-    margin-left: auto;
-    margin-right: auto;
+    margin: 1rem auto;
 }
 
-/* Image Popup */
-#imageModal .modal-dialog {
-    max-width: 600px;
-    width: calc(100% - 30px);
-    margin-left: auto;
-    margin-right: auto;
+.seller-details-modal .modal-content {
+    border: 0;
+    border-radius: 18px;
+    overflow: hidden;
 }
 
-/* Lock Confirmation Popup */
-#lockModal .modal-dialog {
-    max-width: 420px;
-    width: calc(100% - 30px);
-    margin-left: auto;
-    margin-right: auto;
-}
 
-/* =====================================
-   MODAL DESIGN
-===================================== */
-
-.modal-content {
-    background: #ffffff !important;
-    border: 1px solid #e5e7eb;
-    border-radius: 14px;
-    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.12);
-}
-
-.modal-header {
-    background: #ffffff;
-    padding: 16px 20px;
-}
-
-.modal-body {
-    background: #ffffff;
-    padding: 20px !important;
-}
-
-.modal-footer {
-    background: #ffffff;
-    padding: 12px 20px;
-}
-
-/* Customer header */
-.customer-modal-header {
-    background: #ffffff !important;
-    color: #111827 !important;
-    border-bottom: 1px solid #e5e7eb;
-}
-
-.customer-modal-subtitle {
-    color: #6b7280 !important;
-}
-
-.customer-modal-header .btn-close {
-    filter: none;
-}
-
-/* Light white detail boxes */
-.detail-item {
-    background: #ffffff;
-    border: 1px solid #e5e7eb;
-}
-
-/* Product image background */
-.product-details-image-box {
-    background: #ffffff;
-}
-
-/* Coupon box */
-.coupon-box {
-    background: #f8faff;
-}
-
-/* Subtotal */
-.subtotal-box {
-    background: #ffffff;
-}
-
-/* Final total */
-.order-total-box {
-    background: #f8fff9;
-}
-
-/* Deleted product alert */
-.deleted-product-alert {
-    background: #fffaf5;
-}
-
-/* =====================================
-   MOBILE RESPONSIVE
-===================================== */
+/* RESPONSIVE MODAL WIDTH */
 
 @media (max-width: 768px) {
-
-    #customerDetailsModal .modal-dialog,
-    #productDetailsModal .modal-dialog,
-    #imageModal .modal-dialog,
-    #lockModal .modal-dialog {
+    .product-details-modal .modal-dialog,
+    .seller-details-modal .modal-dialog {
         width: calc(100% - 20px);
-        max-width: none;
+        max-width: 100%;
         margin: 10px auto;
     }
 
-    .modal-body {
-        padding: 15px !important;
+    .product-modal-body,
+    .seller-modal-body {
+        padding: 16px;
     }
-
 }
 
-</style>
-{% endblock %}
+    </style>
 
-{% block content %}
+</head>
+
+
+<body>
+
+
+<!-- =========================================
+     NAVIGATION
+========================================== -->
+
+<nav class="top-navbar">
+
+    <div class="container-fluid px-3 px-md-4">
+
+        <div class="d-flex justify-content-between align-items-center py-3">
+
+            <a href="#" class="brand">
+
+                <div class="brand-icon">
+                    <i class="bi bi-box-seam"></i>
+                </div>
+
+                <span class="brand-text">
+                    Inventory Manager
+                </span>
+
+            </a>
+
+            <div class="status-pill">
+
+                <span class="status-dot"></span>
+
+                <span>
+                    Low Stock Alert
+                </span>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</nav>
+
+
 <!-- =========================================
      MAIN
 ========================================== -->
@@ -3736,15 +3446,17 @@ main.container {
 {% endfor %}
 
 
-  
+<!-- Bootstrap JS -->
+
+<script
+    src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"  
+></script>  
   
   
 <!-- =========================================  
      SEARCH  
-========================================== -->
-{% endblock %}
-
-{% block extra_js %}
+========================================== -->  
+  
 <script>  
   
 document.addEventListener("DOMContentLoaded", function () {  
@@ -3848,7 +3560,11 @@ document.addEventListener("DOMContentLoaded", function () {
   
 });  
   
-</script>
-{% endblock %}
-
-
+</script>  
+  
+  
+</body>  
+  
+</html>  
+  
+{% endblock %} 
