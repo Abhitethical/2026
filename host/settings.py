@@ -121,8 +121,7 @@ MIDDLEWARE = [
 
 
 
-    'home.middleware.TrackVisitMiddleware',
-    "home.middleware.ShopKartURLSecurityMiddleware",
+
 ]
 
 ROOT_URLCONF = 'host.urls'
