@@ -119,6 +119,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 
+    'home.middleware.ShopKartSecurityMiddleware',
+
+    'home.middleware.TrackVisitMiddleware',
 
 
 
