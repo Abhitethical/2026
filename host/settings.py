@@ -123,6 +123,7 @@ MIDDLEWARE = [
 
     'app.middleware.TrackVisitMiddleware',
 
+    'app.middleware.UserTimezoneMiddleware',
 
 
 ]
