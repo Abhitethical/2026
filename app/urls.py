@@ -2,6 +2,11 @@ from django.urls import path
 from . import views
 
 urlpatterns=[
+    path(
+        'set-timezone/',
+        views.set_timezone,
+        name='set_timezone'
+    ),
     path('',views.home,name="home"),
     path('register',views.register,name="register"),
     path('login',views.login_page,name="login"),
