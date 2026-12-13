@@ -10,6 +10,44 @@ from .forms import CustomUserForm
 import json
 
 
+
+
+
+import json
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from django.http import JsonResponse
+from django.views.decorators.http import require_POST
+
+
+@require_POST
+def set_timezone(request):
+
+    try:
+        data = json.loads(request.body)
+        tz_name = data.get("timezone")
+
+        if not isinstance(tz_name, str):
+            return JsonResponse(
+                {"error": "Invalid timezone"},
+                status=400
+            )
+
+        ZoneInfo(tz_name)
+
+        request.session["django_timezone"] = tz_name
+
+        return JsonResponse({"success": True})
+
+    except (ValueError, TypeError, ZoneInfoNotFoundError):
+        return JsonResponse(
+            {"error": "Invalid timezone"},
+            status=400
+        )
+
+
+
+
 def home(request):
 
     products = Product.objects.all()
