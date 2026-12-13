@@ -424,3 +424,34 @@ class ShopKartSecurityMiddleware:
         return response
 
 
+
+
+
+
+
+
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from django.utils import timezone
+
+class UserTimezoneMiddleware:
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+
+        tz_name = request.session.get(
+            "django_timezone",
+            "Asia/Kolkata"
+        )
+
+        try:
+            timezone.activate(ZoneInfo(tz_name))
+        except (ZoneInfoNotFoundError, ValueError):
+            timezone.activate(ZoneInfo("Asia/Kolkata"))
+
+        response = self.get_response(request)
+
+        timezone.deactivate()
+
+        return response
