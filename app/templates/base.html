@@ -798,7 +798,41 @@
 
 
 
+<script>
+document.addEventListener("DOMContentLoaded", function () {
 
+    const timezone =
+        Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    fetch("/set-timezone/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCookie("csrftoken")
+        },
+        body: JSON.stringify({
+            timezone: timezone
+        })
+    });
+
+    function getCookie(name) {
+        let value = null;
+
+        document.cookie.split(";").forEach(function(cookie) {
+            cookie = cookie.trim();
+
+            if (cookie.startsWith(name + "=")) {
+                value = decodeURIComponent(
+                    cookie.substring(name.length + 1)
+                );
+            }
+        });
+
+        return value;
+    }
+
+});
+</script>
 
 
 
