@@ -630,9 +630,8 @@ textarea {
                     </div>
 
                     <div class="info-value">
-{% load tz %}
+                                {{ reply.created_at|date:"d M Y, h:i A" }}
 
-{{ ticket.created_at|date:"d M Y, h:i A" }}
                     </div>
                 </div>
 
